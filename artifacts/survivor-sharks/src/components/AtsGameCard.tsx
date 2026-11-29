@@ -270,6 +270,7 @@ export function AtsGameCard({ game, pickedTeamId, onPick, selectionBlocked }: At
             <NbaMatchupStatsTrigger
               className="mt-0.5"
               season={nbaSeasonYearFromDate()}
+              gameStatus={game.status}
               game={nbaMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}

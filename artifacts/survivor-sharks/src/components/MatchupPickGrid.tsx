@@ -554,6 +554,7 @@ function MatchupCard({
               <NflMatchupStatsTrigger
                 className="mt-0.5"
                 season={nflSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nflMatchupDialogGame}
               />
             )}
@@ -561,6 +562,7 @@ function MatchupCard({
               <NbaMatchupStatsTrigger
                 className="mt-0.5"
                 season={nbaSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nbaMatchupDialogGame}
               />
             )}
@@ -568,6 +570,7 @@ function MatchupCard({
               <NhlMatchupStatsTrigger
                 className="mt-0.5"
                 season={nhlSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nhlMatchupDialogGame}
               />
             )}
@@ -743,6 +746,7 @@ function MatchupCard({
               <NflMatchupStatsTrigger
                 className="mt-1"
                 season={nflSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nflMatchupDialogGame}
               />
             )}
@@ -750,6 +754,7 @@ function MatchupCard({
               <NbaMatchupStatsTrigger
                 className="mt-1"
                 season={nbaSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nbaMatchupDialogGame}
               />
             )}
@@ -757,6 +762,7 @@ function MatchupCard({
               <NhlMatchupStatsTrigger
                 className="mt-1"
                 season={nhlSeason}
+                gameStatus={isFinal ? "final" : game.status}
                 game={nhlMatchupDialogGame}
               />
             )}

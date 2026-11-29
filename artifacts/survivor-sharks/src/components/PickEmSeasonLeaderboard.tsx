@@ -122,6 +122,7 @@ function PickCard({
       <div className="shrink-0 flex flex-col items-end gap-1">
         {game && (
           <NflMatchupStatsTrigger
+            gameStatus={game.status}
             game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
           />
         )}

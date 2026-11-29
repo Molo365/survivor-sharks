@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from "react";
 import { cn } from "@/lib/utils";
 import { NhlTeamMatchupDialog, type NhlMatchupDialogGame } from "@/components/NhlTeamMatchupDialog";
 import { nhlSeasonYearFromDate } from "@/lib/nhlSeasonYear";
+import { showSeasonStatsPill } from "@/lib/seasonStatsPill";
 
 export function nhlMatchupGameFromTeams(
   gameId: string,
@@ -58,13 +59,17 @@ export function NhlMatchupStatsTrigger({
   game,
   season,
   className,
+  gameStatus,
 }: {
   game: NhlMatchupDialogGame;
   season?: number;
   className?: string;
+  gameStatus?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const year = season ?? nhlSeasonYearFromDate();
+
+  if (!showSeasonStatsPill(gameStatus)) return null;
 
   return (
     <>
