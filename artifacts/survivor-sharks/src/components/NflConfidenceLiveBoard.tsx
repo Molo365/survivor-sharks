@@ -116,6 +116,7 @@ function GameHeader({ game, season }: { game: GameSummary; season?: number }) {
       <NflMatchupStatsTrigger
         className="mt-0.5 scale-[0.92] origin-center"
         season={season}
+        gameStatus={game.status}
         game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
       />
     </div>

@@ -627,6 +627,7 @@ function GameCard({
             <NflMatchupStatsTrigger
               className="mt-0.5"
               season={nflSeason}
+              gameStatus={game.status}
               game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}
@@ -634,6 +635,7 @@ function GameCard({
             <NbaMatchupStatsTrigger
               className="mt-0.5"
               season={nbaSeason}
+              gameStatus={game.status}
               game={nbaMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}
@@ -641,6 +643,7 @@ function GameCard({
             <NhlMatchupStatsTrigger
               className="mt-0.5"
               season={nhlSeason}
+              gameStatus={game.status}
               game={nhlMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}

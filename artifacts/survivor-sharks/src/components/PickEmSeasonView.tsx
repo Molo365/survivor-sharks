@@ -436,6 +436,7 @@ function NflGameCard({
             <NflMatchupStatsTrigger
               className="mt-0.5"
               season={nflSeason}
+              gameStatus={isFinal ? "final" : game.status}
               game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}

@@ -238,6 +238,7 @@ function LockedPickRow({ pick, nflSeason }: { pick: SubmittedPick; nflSeason?: n
               <NflMatchupStatsTrigger
                 className="mt-0.5"
                 season={nflSeason}
+                gameStatus={pick.status}
                 game={nflMatchupGameFromTeams(pick.gameId, pick.awayTeam, pick.homeTeam)}
               />
             )}
@@ -473,6 +474,7 @@ function GameCard({
             <NflMatchupStatsTrigger
               className="mt-0.5"
               season={nflSeason}
+              gameStatus={game.status}
               game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}

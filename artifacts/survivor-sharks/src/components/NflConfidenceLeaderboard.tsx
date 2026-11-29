@@ -156,6 +156,7 @@ function PickCard({ game, pick }: { game: GridGame; pick: GridPick }) {
 
       <div className="shrink-0 flex flex-col items-end gap-1">
         <NflMatchupStatsTrigger
+          gameStatus={game.status}
           game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
         />
         <span

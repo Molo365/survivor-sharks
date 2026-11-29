@@ -55,6 +55,7 @@ export function NflConfidenceGridGameHeader({
       <NflMatchupStatsTrigger
         className="mt-0.5"
         season={season}
+        gameStatus={hasScore ? "final" : undefined}
         game={nflMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
       />
     </div>

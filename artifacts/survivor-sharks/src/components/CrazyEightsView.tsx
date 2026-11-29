@@ -419,6 +419,7 @@ function LockedPickRow({
               <NbaMatchupStatsTrigger
                 className="mt-0.5"
                 season={nbaSeasonYearFromDate()}
+                gameStatus={pick.status}
                 game={nbaMatchupGameFromTeams(pick.gameId, pick.awayTeam, pick.homeTeam)}
               />
             )}
@@ -426,6 +427,7 @@ function LockedPickRow({
               <NhlMatchupStatsTrigger
                 className="mt-0.5"
                 season={nhlSeasonYearFromDate()}
+                gameStatus={pick.status}
                 game={nhlMatchupGameFromTeams(pick.gameId, pick.awayTeam, pick.homeTeam)}
               />
             )}
@@ -830,6 +832,7 @@ function GameCard({
             <NbaMatchupStatsTrigger
               className="mt-0.5"
               season={nbaSeasonYearFromDate()}
+              gameStatus={game.status}
               game={nbaMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}
@@ -837,6 +840,7 @@ function GameCard({
             <NhlMatchupStatsTrigger
               className="mt-0.5"
               season={nhlSeasonYearFromDate()}
+              gameStatus={game.status}
               game={nhlMatchupGameFromTeams(game.id, game.awayTeam, game.homeTeam)}
             />
           )}
