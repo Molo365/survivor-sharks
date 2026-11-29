@@ -7,6 +7,7 @@ import { PrizeDisplay } from "@/components/PrizeDisplay";
 import { cn } from "@/lib/utils";
 import { SportLogo } from "@/components/SportLogo";
 import { SPORT_LABELS } from "@/lib/sport-branding";
+import { formatCrazyEightsPointsValue } from "@/lib/crazyEightsScoring";
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -156,7 +157,15 @@ export function PoolCard({ pool, pickEmStat }: PoolCardProps) {
                     <>
                       <span className="text-muted-foreground/40">·</span>
                       {pickEmStat.lastWinners[0].score != null
-                        ? <span>{pickEmStat.lastWinners[0].score} pts</span>
+                        ? (
+                          <span>
+                            {formatCrazyEightsPointsValue(
+                              Number(pickEmStat.lastWinners[0].score),
+                              pt,
+                            )}{" "}
+                            pts
+                          </span>
+                        )
                         : <span>{pickEmStat.lastWinners[0].correct}/{pickEmStat.lastWinners[0].picked} correct</span>
                       }
                     </>
@@ -318,7 +327,13 @@ export function PoolCard({ pool, pickEmStat }: PoolCardProps) {
                         </span>
                       </span>
                       <span className="text-muted-foreground/40">·</span>
-                      <span>{pickEmStat.myStanding.score ?? 0} pts this week</span>
+                      <span>
+                        {formatCrazyEightsPointsValue(
+                          Number(pickEmStat.myStanding.score ?? 0),
+                          pt,
+                        )}{" "}
+                        pts this week
+                      </span>
                     </div>
                   )
                 ) : !pool.isActive ? (
