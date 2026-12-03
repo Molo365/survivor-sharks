@@ -1,19 +1,21 @@
 /**
- * ESPN's site API often returns HTTP 403 to bare datacenter fetches (no browser headers).
- * All schedule/scoreboard calls should use this wrapper.
+ * ESPN's CDN returns HTTP 403 for `site.api.espn.com` from many datacenter egress IPs
+ * (e.g. Railway). The sibling host `site.web.api.espn.com` serves the same routes.
+ *
+ * Do not send spoofed browser User-Agents — ESPN's edge often 403s those from servers
+ * while default fetch/curl clients succeed on site.web.api.
  */
-const DEFAULT_ESPN_HEADERS: Record<string, string> = {
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  Accept: "application/json,text/plain,*/*",
-  "Accept-Language": "en-US,en;q=0.9",
-  Referer: "https://www.espn.com/",
-};
+export const ESPN_SITE_API_ORIGIN = "https://site.web.api.espn.com";
+
+const LEGACY_SITE_API_ORIGIN = "https://site.api.espn.com";
+
+export function toEspnSiteApiUrl(url: string): string {
+  if (url.startsWith(LEGACY_SITE_API_ORIGIN)) {
+    return `${ESPN_SITE_API_ORIGIN}${url.slice(LEGACY_SITE_API_ORIGIN.length)}`;
+  }
+  return url;
+}
 
 export async function espnHttpFetch(url: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers);
-  for (const [key, value] of Object.entries(DEFAULT_ESPN_HEADERS)) {
-    if (!headers.has(key)) headers.set(key, value);
-  }
-  return fetch(url, { ...init, headers });
+  return fetch(toEspnSiteApiUrl(url), init);
 }

@@ -1,6 +1,7 @@
 import { ESPN_TEAMS, getTeamLogoUrl } from "./teams-data";
 import { logger } from "./logger";
 import { parseGame, type EspnGame } from "./espn";
+import { espnHttpFetch } from "./espn-http";
 
 /** ESPN publishes MLB postseason as games; this module aggregates them into series. */
 export const MLB_BRACKET_SLOTS = [
@@ -139,7 +140,7 @@ export async function fetchMlbPostseasonSeries(season = new Date().getFullYear()
   for (const month of ["09", "10", "11"]) {
     const dates = `${season}${month}`;
     try {
-      const response = await fetch(`https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=${dates}&limit=1000&seasontype=3`, { signal: AbortSignal.timeout(10_000) });
+      const response = await espnHttpFetch(`https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=${dates}&limit=1000&seasontype=3`, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) {
         failedMonths.push(dates);
         logger.warn({ season, dates, status: response.status }, "MLB postseason scoreboard month fetch failed");
@@ -285,7 +286,7 @@ export function parseMlbPostseasonField(data: StandingsNode): MlbField | null {
 
 export async function getMlbPostseasonField(season = new Date().getFullYear()): Promise<MlbField | null> {
   try {
-    const response = await fetch(`https://site.api.espn.com/apis/v2/sports/baseball/mlb/standings?season=${season}`, { signal: AbortSignal.timeout(10_000) });
+    const response = await espnHttpFetch(`https://site.api.espn.com/apis/v2/sports/baseball/mlb/standings?season=${season}`, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return null;
     return parseMlbPostseasonField(await response.json() as StandingsNode);
   } catch { return null; }
