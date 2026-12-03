@@ -1507,6 +1507,7 @@ export function PickEmSeasonView({
     data: slate,
     isLoading: slateLoading,
     isFetching: slatesFetching,
+    refetch: refetchSlate,
   } = useGetNflPickEmSeasonGames(poolId, gamesParams, {
     query: {
       queryKey: getGetNflPickEmSeasonGamesQueryKey(poolId, gamesParams),
@@ -2309,6 +2310,23 @@ export function PickEmSeasonView({
                       ? "We could not load this week from ESPN. Try again in a few minutes."
                       : "Check back when the schedule is posted."}
                   </p>
+                  {(slate as { scheduleUnavailable?: boolean } | undefined)?.scheduleUnavailable && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-4 gap-2"
+                      disabled={slatesFetching}
+                      onClick={() => void refetchSlate()}
+                    >
+                      {slatesFetching ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4" />
+                      )}
+                      Reload schedule
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3 min-w-0 max-w-full overflow-x-hidden">

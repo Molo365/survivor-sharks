@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { pickemPicksTable, poolsTable, usersTable, entriesTable, nflConfidenceResultsTable, pickemSeasonWeekGameCountsTable, sandboxGameScoresTable, nflWeeklyTiebreakersTable, pickemGameSpreadsTable } from "@workspace/db";
 import { eq, and, sql, inArray, isNotNull, count } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
-import { fetchNflGamesByWeek, fetchNflWeek18TiebreakerStats } from "../lib/espn";
+import { fetchNflGamesByWeek, fetchNflGamesByEventIds, fetchNflWeek18TiebreakerStats } from "../lib/espn";
 import { fetchNflGamesForPoolWeek } from "../lib/nfl-espn-slate";
 import { computeLiveCorrect, getLiveGamesCached } from "../lib/nfl-live-picks";
 import { getSandboxGamesForWeek, sandboxGameToPickEmShape, NFL_TEAM_INFO } from "../lib/nfl2025Schedule";
@@ -484,7 +484,20 @@ router.get("/games", requireAuth, async (req, res) => {
     return;
   }
 
-  const { games, scheduleUnavailable } = await fetchNflGamesForPoolWeek(pool, week);
+  let { games, scheduleUnavailable } = await fetchNflGamesForPoolWeek(pool, week);
+  if (games.length === 0) {
+    const pickRows = await db
+      .selectDistinct({ gameId: pickemPicksTable.gameId })
+      .from(pickemPicksTable)
+      .where(and(eq(pickemPicksTable.poolId, poolId), eq(pickemPicksTable.week, week)));
+    if (pickRows.length > 0) {
+      const recovered = await fetchNflGamesByEventIds(pickRows.map((row) => row.gameId));
+      if (recovered.length > 0) {
+        games = recovered;
+        scheduleUnavailable = false;
+      }
+    }
+  }
   games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const slateGameStartIsos = games.map((g) => g.date);
 
@@ -1491,7 +1504,9 @@ router.get("/week-results", requireAuth, async (req, res) => {
           }
           return getSandboxGamesForWeek(pool.sandboxWeek ?? week).map(sandboxGameToPickEmShape);
         })()
-      : fetchNflGamesByWeek(week, pool.season, pool.isPreseason ? 1 : 2).then(gs => gs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())),
+      : fetchNflGamesForPoolWeek(pool, week).then(({ games: gs }) =>
+          gs.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
+        ),
     db
       .select({
         userId: pickemPicksTable.userId,
