@@ -6,6 +6,7 @@ import {
   fetchSuperLeagueGamesForDate,
   type EspnGame,
 } from "../lib/espn";
+import { espnHttpFetch } from "../lib/espn-http";
 
 const router = Router();
 
@@ -116,7 +117,7 @@ router.get("/game/:gameId", async (req, res) => {
   const url = `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/summary?event=${gameId}`;
 
   try {
-    const espnRes = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const espnRes = await espnHttpFetch(url, { signal: AbortSignal.timeout(8000) });
     if (!espnRes.ok) {
       res.status(502).json({ error: "ESPN summary unavailable" });
       return;
@@ -342,7 +343,7 @@ router.get("/game/:gameId", async (req, res) => {
     if (isLive && (sport === "mlb" || sport === "nfl")) {
       try {
         const sbUrl = `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard`;
-        const sbRes = await fetch(sbUrl, { signal: AbortSignal.timeout(6000) });
+        const sbRes = await espnHttpFetch(sbUrl, { signal: AbortSignal.timeout(6000) });
         if (sbRes.ok) {
           const sb: any = await sbRes.json();
           const sbEvent = (sb.events ?? []).find((e: any) => e.id === gameId);
@@ -711,7 +712,7 @@ router.get("/standings/:sport", async (req, res) => {
   }
 
   try {
-    const espnRes = await fetch(config.url, { signal: AbortSignal.timeout(8000) });
+    const espnRes = await espnHttpFetch(config.url, { signal: AbortSignal.timeout(8000) });
     if (!espnRes.ok) {
       res.status(502).json({ error: "ESPN standings unavailable" });
       return;

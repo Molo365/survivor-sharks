@@ -1,5 +1,6 @@
 import { ESPN_TEAMS } from "./teams-data";
 import { parseNflWeeklyTiebreakerActual } from "./nfl-weekly-tiebreaker";
+import { espnHttpFetch } from "./espn-http";
 
 const ESPN_ENDPOINTS: Record<string, string> = {
   nfl: "https://site.api.espn.com/apis/site/v2/sports/football/nfl",
@@ -393,7 +394,7 @@ async function fetchNflScoreboardWeek(
     season != null && Number.isFinite(season) ? `&season=${season}` : "";
   const url = `${base}/scoreboard?week=${week}&seasontype=${type}${seasonQuery}&limit=100`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) {
       console.warn(`[espn] nfl scoreboard HTTP ${res.status}: ${url}`);
       return [];
@@ -418,7 +419,7 @@ async function fetchGames(sport: string, week?: number, season?: number, seasonT
   const url = `${base}/scoreboard`;
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(15000) });
     if (!res.ok) {
       console.warn(`[espn] ${sport} scoreboard HTTP ${res.status}: ${url}`);
       return [];
@@ -920,7 +921,7 @@ export async function fetchLastSeasonTypeGameDate(
 
   try {
     const schedules = await Promise.all(teams.map(async team => {
-      const response = await fetch(
+      const response = await espnHttpFetch(
         `${base}/teams/${team.id}/schedule?season=${seasonYear}`,
         { signal: AbortSignal.timeout(15000) },
       );
@@ -978,7 +979,7 @@ export async function fetchFirstNhlSeasonTypeGameDate(
 
   try {
     const schedules = await Promise.all(ESPN_TEAMS.nhl.map(async (team) => {
-      const response = await fetch(
+      const response = await espnHttpFetch(
         `${ESPN_ENDPOINTS.nhl}/teams/${team.id}/schedule?season=${espnSeasonYear}`,
         { signal: AbortSignal.timeout(15000) },
       );
@@ -1106,7 +1107,7 @@ export async function fetchIntlGamesForDate(dateStr: string): Promise<EspnGame[]
   const allResults = await Promise.all(
     INTL_SOCCER_SLUGS.map((slug) => {
       const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${dateStr}&limit=50`;
-      return fetch(url, { signal: AbortSignal.timeout(8000) })
+      return espnHttpFetch(url, { signal: AbortSignal.timeout(8000) })
         .then((r) => (r.ok ? r.json() : { events: [] }))
         .then((d: any) => ((d.events ?? []) as any[]).map(parseGame))
         .catch((): EspnGame[] => []);
@@ -1144,7 +1145,7 @@ export async function fetchGamesForDateChecked(
 
   const url = `${base}/scoreboard?dates=${dateStr}&seasontype=${seasonType}&limit=${limit}`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const data = await res.json() as { events?: EspnEvent[] };
     if (requireEventsArray && !Array.isArray(data.events)) return null;
@@ -1217,7 +1218,7 @@ export async function fetchMlbGamesForDateRangeChecked(
     months.map(async (month): Promise<EspnEvent[] | null> => {
       const url = `${ESPN_ENDPOINTS.mlb}/scoreboard?dates=${month}&limit=1000`;
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) return null;
         const data = await res.json() as { events?: EspnEvent[] };
         return Array.isArray(data.events) ? data.events : null;
@@ -1487,7 +1488,7 @@ export async function fetchNflGamesByEventIds(gameIds: string[]): Promise<EspnGa
     uniqueIds.map(async (gameId) => {
       const url = `${base}/summary?event=${gameId}`;
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+        const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(12_000) });
         if (!res.ok) return;
         const data = await res.json() as {
           header?: {
@@ -1787,7 +1788,7 @@ export async function fetchNflDivisionStandings(): Promise<NflDivisionStandingsG
   }
 
   try {
-    const res = await fetch(NFL_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
+    const res = await espnHttpFetch(NFL_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`ESPN NFL standings HTTP ${res.status}`);
 
     const raw = await res.json() as {
@@ -1867,7 +1868,7 @@ let _nhlStandingsCache: { data: NhlDivisionStandingsGroup[]; fetchedAt: number }
 export async function fetchNhlDivisionStandings(): Promise<NhlDivisionStandingsGroup[]> {
   const now = Date.now();
   if (_nhlStandingsCache && now - _nhlStandingsCache.fetchedAt < NHL_STANDINGS_TTL_MS) return _nhlStandingsCache.data;
-  const res = await fetch(NHL_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
+  const res = await espnHttpFetch(NHL_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`ESPN NHL standings HTTP ${res.status}`);
   const raw = await res.json() as { children?: Array<{ name?: string; children?: Array<{ name?: string; standings?: { entries?: Array<{ team?: { id?: string; displayName?: string; abbreviation?: string; logos?: { href?: string }[] }; stats?: Array<{ name?: string; value?: number }> }> } }> }> };
   if (!Array.isArray(raw.children)) throw new Error("Malformed ESPN NHL standings: missing conferences");
@@ -1920,7 +1921,7 @@ export async function fetchNflWeek18TiebreakerStats(
 
   const results = await Promise.allSettled(
     gameIds.map(async (id) => {
-      const res = await fetch(`${NFL_SUMMARY_BASE}?event=${id}`, {
+      const res = await espnHttpFetch(`${NFL_SUMMARY_BASE}?event=${id}`, {
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) return null;
@@ -1981,7 +1982,7 @@ export async function fetchNflWeek18TiebreakerStats(
 export async function fetchNflWeeklyTiebreakerActual(
   gameId: string,
 ): Promise<number | null> {
-  const response = await fetch(`${NFL_SUMMARY_BASE}?event=${gameId}`, {
+  const response = await espnHttpFetch(`${NFL_SUMMARY_BASE}?event=${gameId}`, {
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) return null;

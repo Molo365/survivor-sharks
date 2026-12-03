@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { espnHttpFetch } from "./espn-http";
 
 export type EnvPresence = {
   databaseUrl: boolean;
@@ -33,7 +34,7 @@ export async function checkEspnNflScoreboard(): Promise<{ ok: boolean; eventCoun
   const url =
     "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=1&seasontype=2&limit=5";
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(12_000) });
     if (!res.ok) {
       return { ok: false, eventCount: 0, error: `HTTP ${res.status}` };
     }
