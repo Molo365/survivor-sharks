@@ -2228,8 +2228,9 @@ export function PickEmSeasonView({
                     </span>
                     <span className="text-yellow-500/50 text-xs">·</span>
                     <span className="text-sm text-yellow-400/70">
-                      {prevWeekWinners[0].correct}/{prevWeekWinners[0].total}{" "}
-                      correct
+                      {prevWeekWinners[0].total > 0
+                        ? `${prevWeekWinners[0].correct}/${prevWeekWinners[0].total} correct`
+                        : `${prevWeekWinners[0].correct} correct`}
                     </span>
                     {prevWeekBonus?.enabled ? (
                       prevWeekResults?.tiebreakerStatus === "pending" ? (
