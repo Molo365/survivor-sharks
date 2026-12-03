@@ -1,5 +1,5 @@
 import type { EspnGame } from "./espn";
-import { fetchNflGamesByWeek } from "./espn";
+import { fetchNflGamesByWeek, fetchNflGamesByWeekDefaultSeason } from "./espn";
 
 const NFL_PRESEASON_MAX_WEEK = 4;
 
@@ -34,14 +34,23 @@ export async function fetchNflGamesForPoolWeek(
 ): Promise<{ games: EspnGame[]; scheduleUnavailable: boolean }> {
   const seasonType = resolveNflEspnSeasonType(pool, week);
   for (const season of seasonCandidates(pool)) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const games = await fetchNflGamesByWeek(week, season, seasonType);
       if (games.length > 0) {
         return { games, scheduleUnavailable: false };
       }
-      if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 250));
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
       }
+    }
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const games = await fetchNflGamesByWeekDefaultSeason(week, seasonType);
+    if (games.length > 0) {
+      return { games, scheduleUnavailable: false };
+    }
+    if (attempt === 0) {
+      await new Promise((r) => setTimeout(r, 300));
     }
   }
   return { games: [], scheduleUnavailable: true };

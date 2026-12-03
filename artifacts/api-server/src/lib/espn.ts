@@ -381,14 +381,41 @@ export function resolveNflEspnSeasonType(seasonType: number, week: number): numb
   return seasonType;
 }
 
+async function fetchNflScoreboardWeek(
+  week: number,
+  seasonType: number,
+  season?: number,
+): Promise<EspnGame[]> {
+  const base = ESPN_ENDPOINTS.nfl;
+  if (!base) return [];
+  const type = resolveNflEspnSeasonType(seasonType, week);
+  const seasonQuery =
+    season != null && Number.isFinite(season) ? `&season=${season}` : "";
+  const url = `${base}/scoreboard?week=${week}&seasontype=${type}${seasonQuery}&limit=100`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) {
+      console.warn(`[espn] nfl scoreboard HTTP ${res.status}: ${url}`);
+      return [];
+    }
+    const data = await res.json() as { events?: EspnEvent[] };
+    return (data.events ?? []).map(parseGame);
+  } catch (err) {
+    console.warn(`[espn] nfl scoreboard fetch failed: ${url}`, err);
+    return [];
+  }
+}
+
 async function fetchGames(sport: string, week?: number, season?: number, seasonType = 2): Promise<EspnGame[]> {
   const base = ESPN_ENDPOINTS[sport];
   if (!base) return [];
 
-  const resolvedSeason = season ?? new Date().getFullYear();
-  const url = sport === "nfl" && week
-    ? `${base}/scoreboard?week=${week}&seasontype=${seasonType}&season=${resolvedSeason}&limit=100`
-    : `${base}/scoreboard`;
+  if (sport === "nfl" && week) {
+    const resolvedSeason = season ?? new Date().getFullYear();
+    return fetchNflScoreboardWeek(week, seasonType, resolvedSeason);
+  }
+
+  const url = `${base}/scoreboard`;
 
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -1437,7 +1464,59 @@ export async function fetchNflGamesByWeek(week: number, season?: number, seasonT
       `[espn] NFL week ${week} requested seasontype=${seasonType}; using ${type} (preseason only covers weeks 1–${NFL_PRESEASON_MAX_WEEK})`,
     );
   }
-  return fetchGames("nfl", week, season, type);
+  return fetchNflScoreboardWeek(week, seasonType, season);
+}
+
+/** Last-resort slate load when an explicit season year returns an empty week. */
+export async function fetchNflGamesByWeekDefaultSeason(
+  week: number,
+  seasonType = 2,
+): Promise<EspnGame[]> {
+  return fetchNflScoreboardWeek(week, seasonType, undefined);
+}
+
+/** Rebuild games from ESPN summary when the week scoreboard is empty (e.g. stale pool.season). */
+export async function fetchNflGamesByEventIds(gameIds: string[]): Promise<EspnGame[]> {
+  const base = ESPN_ENDPOINTS.nfl;
+  if (!base || gameIds.length === 0) return [];
+
+  const uniqueIds = [...new Set(gameIds.map((id) => String(id).trim()).filter(Boolean))];
+  const games: EspnGame[] = [];
+
+  await Promise.all(
+    uniqueIds.map(async (gameId) => {
+      const url = `${base}/summary?event=${gameId}`;
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+        if (!res.ok) return;
+        const data = await res.json() as {
+          header?: {
+            id?: string;
+            date?: string;
+            season?: EspnEvent["season"];
+            week?: EspnEvent["week"];
+            competitions?: EspnEvent["competitions"];
+          };
+        };
+        const header = data.header;
+        const comp = header?.competitions?.[0];
+        if (!comp) return;
+        const pseudoEvent: EspnEvent = {
+          id: header?.id ?? gameId,
+          date: header?.date ?? "",
+          season: header?.season,
+          week: header?.week,
+          competitions: [comp],
+        };
+        games.push(parseGame(pseudoEvent));
+      } catch (err) {
+        console.warn(`[espn] nfl summary fetch failed: ${url}`, err);
+      }
+    }),
+  );
+
+  games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  return games;
 }
 
 /**
