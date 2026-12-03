@@ -32,7 +32,7 @@ export async function checkDatabase(): Promise<{ ok: boolean; error?: string }> 
 /** ESPN public scoreboard — no API key in this app. */
 export async function checkEspnNflScoreboard(): Promise<{ ok: boolean; eventCount: number; error?: string }> {
   const url =
-    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=1&seasontype=2&limit=5";
+    "https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?week=1&seasontype=2&limit=5";
   try {
     const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(12_000) });
     if (!res.ok) {

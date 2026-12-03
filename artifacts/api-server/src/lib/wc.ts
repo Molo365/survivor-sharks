@@ -9,6 +9,7 @@
  */
 import { logger } from "./logger";
 import type { EspnGame } from "./espn";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
 
 // ---------------------------------------------------------------------------
 // WC 2026 phase windows (dates are YYYY-MM-DD ET)
@@ -297,7 +298,7 @@ async function fetchOpenfootballSchedule(): Promise<WcScheduleDay[]> {
 // https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard
 // Used only to overlay live/final scores on top of the openfootball schedule.
 // ---------------------------------------------------------------------------
-const ESPN_WC_BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world";
+const ESPN_WC_BASE = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/soccer/fifa.world`;
 const LIVE_TTL_MS = 60 * 1000; // 60 seconds during matches
 
 interface LiveScore {
@@ -340,7 +341,7 @@ async function fetchEspnLiveScores(todayEt: string): Promise<LiveScoreMap> {
   const url = `${ESPN_WC_BASE}/scoreboard?dates=${espnDate}&limit=100`;
 
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!res.ok) {
       logger.warn({ status: res.status }, "wc: ESPN scoreboard HTTP error");
       return _liveCache?.map ?? new Map();
@@ -550,7 +551,7 @@ export interface WcStandingsGroup {
   teams: WcStandingsTeam[]; // 4 teams sorted by rank asc
 }
 
-const ESPN_STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/soccer/fifa.world/standings";
+const ESPN_STANDINGS_URL = `${ESPN_SITE_API_ORIGIN}/apis/v2/sports/soccer/fifa.world/standings`;
 const STANDINGS_TTL_MS = 5 * 60 * 1000; // 5 min
 
 let _standingsCache: { data: WcStandingsGroup[]; fetchedAt: number } | null = null;
@@ -567,7 +568,7 @@ export async function fetchWcStandings(): Promise<WcStandingsGroup[]> {
     return _standingsCache.data;
   }
   try {
-    const res = await fetch(ESPN_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
+    const res = await espnHttpFetch(ESPN_STANDINGS_URL, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`ESPN standings HTTP ${res.status}`);
     const data = await res.json() as EspnStandingsResponseRaw;
 
@@ -702,7 +703,7 @@ export async function fetchWcBracketMatches(): Promise<WcBracketMatch[]> {
 
   try {
     const url = `${ESPN_WC_BASE}/scoreboard?dates=${BRACKET_DATE_RANGE}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error(`ESPN bracket HTTP ${res.status}`);
 
     interface EspnBracketEvent {

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middlewares/auth";
 import { ESPN_TEAMS, getTeamLogoUrl, type Sport } from "../lib/teams-data";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "../lib/espn-http";
 
 const router = Router();
 
@@ -151,7 +152,7 @@ async function fetchInjuries(espnSportPath: string): Promise<Map<string, InjuryI
   const result = new Map<string, InjuryItem[]>();
   try {
     const url = `https://site.api.espn.com/apis/site/v2/sports/${espnSportPath}/injuries`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return result;
     const data = await res.json() as { injuries?: EspnInjuryGroup[] };
     const RELEVANT = new Set(["out", "questionable", "doubtful", "day-to-day", "ir", "injured reserve"]);
@@ -179,7 +180,7 @@ async function fetchInjuries(espnSportPath: string): Promise<Map<string, InjuryI
 async function fetchTeamForm(espnSportPath: string, teamId: string): Promise<string[]> {
   try {
     const url = `https://site.api.espn.com/apis/site/v2/sports/${espnSportPath}/teams/${teamId}/schedule`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return [];
     const data = await res.json() as { events?: { competitions?: { status?: { type?: { completed?: boolean } }; competitors?: { team?: { id?: string }; winner?: boolean }[] }[] }[] };
     const completed = (data.events ?? []).filter(e => e.competitions?.[0]?.status?.type?.completed);
@@ -196,7 +197,7 @@ async function fetchFullInjuryReport(espnSportPath: string): Promise<{ teamId: s
   const result: { teamId: string; teamName: string; injuries: InjuryItem[] }[] = [];
   try {
     const url = `https://site.api.espn.com/apis/site/v2/sports/${espnSportPath}/injuries`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) return result;
     const data = await res.json() as { injuries?: EspnInjuryGroup[] };
     const RELEVANT = new Set(["out", "questionable", "doubtful", "day-to-day", "ir", "injured reserve"]);
@@ -273,7 +274,7 @@ router.get("/:sport/schedule/:week", requireAuth, async (req, res) => {
     : `https://site.api.espn.com/apis/site/v2/sports/${espnPath}/scoreboard`;
 
   try {
-    const sbRes = await fetch(scoreboardUrl, { signal: AbortSignal.timeout(6000) });
+    const sbRes = await espnHttpFetch(scoreboardUrl, { signal: AbortSignal.timeout(6000) });
     if (!sbRes.ok) { res.json([]); return; }
 
     const sbData = await sbRes.json() as { events?: EspnEvent[] };

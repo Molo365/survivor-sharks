@@ -1,27 +1,29 @@
 import { ESPN_TEAMS } from "./teams-data";
 import { parseNflWeeklyTiebreakerActual } from "./nfl-weekly-tiebreaker";
-import { espnHttpFetch } from "./espn-http";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
+
+const ESPN_SITE_SPORTS = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports`;
 
 const ESPN_ENDPOINTS: Record<string, string> = {
-  nfl: "https://site.api.espn.com/apis/site/v2/sports/football/nfl",
-  mlb: "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb",
-  nba: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba",
-  nhl: "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl",
-  fifa: "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world",
-  worldcup: "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world",
-  mls: "https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1",
-  championsleague: "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions",
+  nfl: `${ESPN_SITE_SPORTS}/football/nfl`,
+  mlb: `${ESPN_SITE_SPORTS}/baseball/mlb`,
+  nba: `${ESPN_SITE_SPORTS}/basketball/nba`,
+  nhl: `${ESPN_SITE_SPORTS}/hockey/nhl`,
+  fifa: `${ESPN_SITE_SPORTS}/soccer/fifa.world`,
+  worldcup: `${ESPN_SITE_SPORTS}/soccer/fifa.world`,
+  mls: `${ESPN_SITE_SPORTS}/soccer/usa.1`,
+  championsleague: `${ESPN_SITE_SPORTS}/soccer/uefa.champions`,
   // intl intentionally omitted — use fetchIntlGamesForDate() which merges multiple leagues
   // Super League domestic leagues (used by fetchSuperLeagueGamesForDate)
-  "eng.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1",
-  "esp.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1",
-  "ita.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1",
-  "ger.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1",
-  "fra.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1",
-  "tur.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1",
-  "por.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/por.1",
-  "sco.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/sco.1",
-  "ksa.1": "https://site.api.espn.com/apis/site/v2/sports/soccer/ksa.1",
+  "eng.1": `${ESPN_SITE_SPORTS}/soccer/eng.1`,
+  "esp.1": `${ESPN_SITE_SPORTS}/soccer/esp.1`,
+  "ita.1": `${ESPN_SITE_SPORTS}/soccer/ita.1`,
+  "ger.1": `${ESPN_SITE_SPORTS}/soccer/ger.1`,
+  "fra.1": `${ESPN_SITE_SPORTS}/soccer/fra.1`,
+  "tur.1": `${ESPN_SITE_SPORTS}/soccer/tur.1`,
+  "por.1": `${ESPN_SITE_SPORTS}/soccer/por.1`,
+  "sco.1": `${ESPN_SITE_SPORTS}/soccer/sco.1`,
+  "ksa.1": `${ESPN_SITE_SPORTS}/soccer/ksa.1`,
 };
 
 // Soccer league slugs for international matches:
@@ -1106,7 +1108,7 @@ export function isDailyPickDeadlinePassed(games: EspnGame[]): boolean {
 export async function fetchIntlGamesForDate(dateStr: string): Promise<EspnGame[]> {
   const allResults = await Promise.all(
     INTL_SOCCER_SLUGS.map((slug) => {
-      const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${dateStr}&limit=50`;
+      const url = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${dateStr}&limit=50`;
       return espnHttpFetch(url, { signal: AbortSignal.timeout(8000) })
         .then((r) => (r.ok ? r.json() : { events: [] }))
         .then((d: any) => ((d.events ?? []) as any[]).map(parseGame))
@@ -1771,7 +1773,7 @@ export interface NflDivisionStandingsGroup {
   teams: NflDivisionStandingsTeam[];
 }
 
-const NFL_STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/football/nfl/standings?level=3";
+const NFL_STANDINGS_URL = `${ESPN_SITE_API_ORIGIN}/apis/v2/sports/football/nfl/standings?level=3`;
 const NFL_STANDINGS_TTL_MS = 5 * 60 * 1000; // 5 min
 
 let _nflStandingsCache: { data: NflDivisionStandingsGroup[]; fetchedAt: number } | null = null;
@@ -1860,7 +1862,7 @@ export interface NhlDivisionStandingsTeam {
   wins: number; losses: number; otLosses: number; points: number;
 }
 export interface NhlDivisionStandingsGroup { divisionName: string; teams: NhlDivisionStandingsTeam[]; }
-const NHL_STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/hockey/nhl/standings?level=3";
+const NHL_STANDINGS_URL = `${ESPN_SITE_API_ORIGIN}/apis/v2/sports/hockey/nhl/standings?level=3`;
 const NHL_STANDINGS_TTL_MS = 5 * 60 * 1000;
 let _nhlStandingsCache: { data: NhlDivisionStandingsGroup[]; fetchedAt: number } | null = null;
 
@@ -1906,7 +1908,7 @@ export async function fetchNhlDivisionStandings(): Promise<NhlDivisionStandingsG
 // NFL Week 18 tiebreaker stats
 // ---------------------------------------------------------------------------
 
-const NFL_SUMMARY_BASE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
+const NFL_SUMMARY_BASE = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/football/nfl/summary`;
 
 /**
  * Fetch combined passing + rushing yards across multiple completed NFL games.
