@@ -34,6 +34,7 @@ import replayRouter from "./replay";
 import finalResultsRouter from "./final-results";
 import pickStatusRouter from "./pick-status";
 import { getMaintenanceState } from "../lib/maintenance";
+import { espnHttpFetch } from "../lib/espn-http";
 import feedbackRouter from "./feedback";
 import broadcastRouter from "./broadcast";
 import sportPoolStatusRouter from "./sport-pool-status";
@@ -116,7 +117,7 @@ router.use("/soccer", soccerFormRouter);
 
 router.get("/nfl/current-week", requireAuth, async (_req, res) => {
   try {
-    const espnRes = await fetch(
+    const espnRes = await espnHttpFetch(
       "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
       { signal: AbortSignal.timeout(8000) },
     );
