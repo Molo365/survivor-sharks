@@ -45,6 +45,7 @@ import {
 } from "@/components/TiebreakerStandingsColumn";
 import { PickEmWelcomePanel } from "@/components/PickEmWelcomePanel";
 import { NHL_WEEKEND_PICKEM_VISIBILITY_NOTICE } from "@/lib/nhlOfficePoolCopy";
+import { pickEmPartialSaveOpenGameLockPhrase } from "@/lib/pickEmPartialSaveCopy";
 import { NBA_WEEKEND_ATS_VISIBILITY_NOTICE } from "@/lib/nbaOfficePoolCopy";
 import { NBA_ATS_MAX_PICKS } from "@/lib/nbaAtsPicks";
 import { NBA_WEEKEND_PICKS_OPEN_SENTENCE } from "@/lib/platformWeekCopy";
@@ -3393,11 +3394,16 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
   }
 
   function showPickEmSavedToast(saved: number, missingOpenGames: number) {
+    const openGameLockPhrase = pickEmPartialSaveOpenGameLockPhrase({
+      sport,
+      pickFrequency,
+      poolType: poolDetail?.poolType,
+    });
     toast({
       title: missingOpenGames > 0 ? "Picks saved (incomplete)" : "Picks saved!",
       description:
         missingOpenGames > 0
-          ? `${saved} pick${saved !== 1 ? "s" : ""} saved. ${missingOpenGames} open game${missingOpenGames !== 1 ? "s" : ""} still need a pick — each locks 5 minutes before kickoff. You can return and finish before then.`
+          ? `${saved} pick${saved !== 1 ? "s" : ""} saved. ${missingOpenGames} open game${missingOpenGames !== 1 ? "s" : ""} still need a pick — ${openGameLockPhrase}. You can return and finish before then.`
           : `${saved} pick${saved !== 1 ? "s" : ""} saved. All open games are covered.`,
     });
   }
