@@ -1535,7 +1535,8 @@ router.get("/week-results", requireAuth, async (req, res) => {
 
   // total is always the full game count for the week, regardless of how many
   // picks the player submitted — unpicked games count as incorrect (0 correct).
-  const totalGamesInSlate = games.length;
+  const distinctPickGameCount = new Set(allPicks.map((p) => p.gameId)).size;
+  const totalGamesInSlate = Math.max(games.length, distinctPickGameCount);
 
   // Build start-time map for pick redaction: game.date holds the kickoff ISO string
   const gameStartMap = new Map<string, string>(
