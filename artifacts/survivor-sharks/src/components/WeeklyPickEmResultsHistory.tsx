@@ -7,13 +7,17 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PickEmLeaderboardEntry } from "@workspace/api-client-react";
-import {
-  buildPrevWeekWinnerGroups,
-  formatPickEmPeriodRange,
-  type PrevWeekWinnerGroup,
-} from "@/lib/pickEmPrevWeekWinners";
+import { formatPickEmPeriodRange } from "@/lib/pickEmPrevWeekWinners";
 import { cn } from "@/lib/utils";
 
 const API_BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -30,11 +34,7 @@ type PickEmPeriodListResponse = {
   periods: PickEmPeriodListItem[];
 };
 
-type PrevWeekPayload = {
-  hasResults?: boolean;
-  weekStart?: string;
-  weekEnd?: string;
-  periodLabel?: string;
+type LeaderboardPayload = {
   entries?: PickEmLeaderboardEntry[];
 };
 
@@ -49,53 +49,158 @@ function authedFetch<T>(url: string): Promise<T> {
   });
 }
 
-function fmtPrize(n: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(n);
-}
-
-function winnerLabel(groups: PrevWeekWinnerGroup[]): string {
-  if (groups.length === 0) return "No picks graded";
-  return groups
-    .flatMap((g) => g.entries.map((e) => e.displayName || e.username))
-  .join(groups.length > 1 ? " · " : " & ");
-}
-
-function userWonWeek(groups: PrevWeekWinnerGroup[], userId: number | undefined): boolean {
-  if (!userId) return false;
-  return groups.some((g) => g.entries.some((e) => e.userId === userId));
+function topWinners(entries: PickEmLeaderboardEntry[]): PickEmLeaderboardEntry[] {
+  const ranked = entries.filter((e) => e.picked > 0);
+  if (ranked.length === 0) return [];
+  const topCorrect = ranked[0]!.correct;
+  return ranked.filter((e) => e.correct === topCorrect);
 }
 
 type PeriodRow = {
   key: string;
-  label: string;
   weekStart: string;
   weekEnd: string;
-  groups: PrevWeekWinnerGroup[];
+  winners: PickEmLeaderboardEntry[];
   youWon: boolean;
+  noActivity: boolean;
 };
+
+function WeeklyWinnersTable({
+  rows,
+  sport,
+  showPrizes,
+  onSelectPeriod,
+}: {
+  rows: PeriodRow[];
+  sport: string;
+  showPrizes: boolean;
+  onSelectPeriod?: (periodKey: string) => void;
+}) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-border/40">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent border-border/40">
+            <TableHead className="text-[10px] uppercase tracking-widest w-[40%]">
+              {sport === "superleague" ? "Weekend" : "Week"}
+            </TableHead>
+            <TableHead className="text-[10px] uppercase tracking-widest">Winner</TableHead>
+            <TableHead className="text-[10px] uppercase tracking-widest text-right">Score</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => {
+            const w = row.winners[0];
+            const names = row.winners
+              .map((e) => e.displayName || e.username)
+              .join(row.winners.length > 1 ? " & " : "");
+            const score = w ? `${w.correct}/${w.picked}` : "—";
+            return (
+              <TableRow
+                key={row.key}
+                className={cn(
+                  "border-border/30",
+                  row.youWon && "bg-primary/5",
+                  onSelectPeriod && !row.noActivity && "cursor-pointer hover:bg-muted/30",
+                )}
+                onClick={() => {
+                  if (onSelectPeriod && !row.noActivity) onSelectPeriod(row.key);
+                }}
+              >
+                <TableCell className="text-xs font-medium text-muted-foreground py-2.5">
+                  {formatPickEmPeriodRange(row.weekStart, row.weekEnd)}
+                </TableCell>
+                <TableCell className="py-2.5">
+                  {row.noActivity ? (
+                    <span className="text-xs text-muted-foreground/60">No slate / no picks</span>
+                  ) : (
+                    <span className="text-sm font-medium text-foreground">
+                      {names}
+                      {row.youWon && (
+                        <span className="ml-2 text-[10px] font-bold uppercase tracking-widest text-primary">
+                          You
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="text-right font-bebas text-lg text-green-400/90 py-2.5">
+                  {score}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function WinCountSummary({
+  rows,
+  currentUserId,
+}: {
+  rows: PeriodRow[];
+  currentUserId?: number;
+}) {
+  const counts = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; userId: number }>();
+    for (const row of rows) {
+      if (row.noActivity || row.winners.length === 0) continue;
+      for (const w of row.winners) {
+        const name = w.displayName || w.username;
+        const prev = map.get(String(w.userId));
+        if (prev) prev.count += 1;
+        else map.set(String(w.userId), { name, count: 1, userId: w.userId });
+      }
+    }
+    return [...map.values()].sort((a, b) => b.count - a.count);
+  }, [rows]);
+
+  if (counts.length === 0) return null;
+
+  const you = currentUserId ? counts.find((c) => c.userId === currentUserId) : undefined;
+
+  return (
+    <div className="flex flex-wrap gap-2 text-xs text-muted-foreground mb-3">
+      {counts.slice(0, 5).map((c) => (
+        <span
+          key={c.userId}
+          className={cn(
+            "rounded-full border px-2.5 py-1",
+            c.userId === currentUserId
+              ? "border-primary/40 bg-primary/10 text-primary"
+              : "border-border/40 bg-muted/20",
+          )}
+        >
+          {c.name}: {c.count} win{c.count === 1 ? "" : "s"}
+        </span>
+      ))}
+      {you && counts.indexOf(you) > 4 && (
+        <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-primary">
+          You: {you.count} win{you.count === 1 ? "" : "s"}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export function WeeklyPickEmResultsHistory({
   poolId,
   sport,
   showPrizes,
   onSelectPeriod,
+  variant = "collapsible",
 }: {
   poolId: number;
   sport: string;
-  /** When true, show weekly prize $ on rows that have payouts. */
   showPrizes: boolean;
   onSelectPeriod?: (periodKey: string) => void;
+  /** chart = full table on picks/winner page; collapsible = leaderboard helper */
+  variant?: "chart" | "collapsible";
 }) {
   const { user } = useAuth();
-  const enabled =
-    !!user
-    && (sport === "mls" || sport === "superleague")
-    && poolId > 0;
+  const enabled = !!user && (sport === "mls" || sport === "superleague") && poolId > 0;
 
   const { data: periodList, isLoading: periodsLoading } = useQuery({
     queryKey: ["pickem-periods", poolId],
@@ -112,12 +217,12 @@ export function WeeklyPickEmResultsHistory({
     [periodList],
   );
 
-  const prevWeekQueries = useQueries({
+  const lbQueries = useQueries({
     queries: completedPeriods.map((period) => ({
-      queryKey: ["pickem-prev-week-period", poolId, period.key] as const,
+      queryKey: ["pickem-lb-period-history", poolId, period.key] as const,
       queryFn: () =>
-        authedFetch<PrevWeekPayload>(
-          `/api/pools/${poolId}/pickem/prev-week-results?periodStart=${encodeURIComponent(period.key)}`,
+        authedFetch<LeaderboardPayload>(
+          `/api/pools/${poolId}/pickem/leaderboard?periodStart=${encodeURIComponent(period.key)}`,
         ),
       enabled: enabled && completedPeriods.length > 0,
       staleTime: 10 * 60 * 1000,
@@ -126,39 +231,83 @@ export function WeeklyPickEmResultsHistory({
 
   const rows: PeriodRow[] = useMemo(() => {
     return completedPeriods.map((period, idx) => {
-      const payload = prevWeekQueries[idx]?.data;
-      const groups = buildPrevWeekWinnerGroups(payload);
+      const entries = lbQueries[idx]?.data?.entries ?? [];
+      const winners = topWinners(entries);
       return {
         key: period.key,
-        label: period.label,
         weekStart: period.weekStart,
         weekEnd: period.weekEnd,
-        groups,
-        youWon: userWonWeek(groups, user?.id),
+        winners,
+        youWon: winners.some((w) => w.userId === user?.id),
+        noActivity: winners.length === 0,
       };
     });
-  }, [completedPeriods, prevWeekQueries, user?.id]);
+  }, [completedPeriods, lbQueries, user?.id]);
 
   const weeksYouWon = rows.filter((r) => r.youWon).length;
-  const anyLoading = periodsLoading || prevWeekQueries.some((q) => q.isLoading);
+  const anyLoading = periodsLoading || lbQueries.some((q) => q.isLoading);
   const periodNoun = sport === "superleague" ? "weekend" : "week";
+  const gradedWeeks = rows.filter((r) => !r.noActivity).length;
 
   if (!enabled) return null;
 
   if (anyLoading) {
     return (
-      <div className="mb-4 space-y-2">
+      <div className="space-y-2">
         <Skeleton className="h-10 w-full rounded-lg" />
-        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-48 w-full rounded-lg" />
       </div>
     );
   }
 
   if (rows.length === 0) return null;
 
+  const table = (
+    <>
+      <WinCountSummary rows={rows} currentUserId={user?.id} />
+      <WeeklyWinnersTable
+        rows={rows}
+        sport={sport}
+        showPrizes={showPrizes}
+        onSelectPeriod={onSelectPeriod}
+      />
+      {showPrizes && (
+        <p className="mt-2 text-[11px] text-muted-foreground/70">
+          Weekly prize amounts are in the commissioner balance sheet. Season money stays in the banner above.
+        </p>
+      )}
+    </>
+  );
+
+  if (variant === "chart") {
+    return (
+      <div className="space-y-3 rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Trophy className="h-5 w-5 shrink-0 text-yellow-400" />
+          <h3 className="font-bebas text-2xl tracking-wide text-foreground">
+            Weekly winners
+          </h3>
+          <span className="text-xs text-muted-foreground">
+            {gradedWeeks} of {rows.length} {periodNoun}
+            {rows.length === 1 ? "" : "s"} played
+          </span>
+          {weeksYouWon > 0 && (
+            <span className="ml-auto text-sm font-medium text-primary">
+              You won {weeksYouWon}
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Every {periodNoun} at a glance — who had the most correct picks that slate.
+        </p>
+        {table}
+      </div>
+    );
+  }
+
   return (
     <div className="mb-4">
-      <Collapsible defaultOpen={false}>
+      <Collapsible defaultOpen>
         <CollapsibleTrigger
           className={cn(
             "flex w-full items-center justify-between gap-3 rounded-xl border border-primary/25",
@@ -171,8 +320,7 @@ export function WeeklyPickEmResultsHistory({
               Weekly results
             </span>
             <span className="text-xs text-muted-foreground">
-              ({rows.length} {periodNoun}
-              {rows.length === 1 ? "" : "s"})
+              ({gradedWeeks}/{rows.length} {periodNoun}s)
             </span>
           </div>
           {weeksYouWon > 0 && (
@@ -182,54 +330,7 @@ export function WeeklyPickEmResultsHistory({
           )}
           <span aria-hidden className="text-muted-foreground text-sm">▾</span>
         </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-border/40 bg-card/40 divide-y divide-border/30">
-            {rows.map((row) => {
-              const prizeTotal = row.groups.reduce(
-                (s, g) => s + (g.prizeWon ?? 0) * g.entries.length,
-                0,
-              );
-              const top = row.groups[0];
-              const pts =
-                top != null ? `${top.correct}/${top.picked} correct` : null;
-              return (
-                <button
-                  key={row.key}
-                  type="button"
-                  className={cn(
-                    "w-full px-4 py-3 text-left text-sm transition-colors hover:bg-muted/30",
-                    row.youWon && "bg-primary/5",
-                    onSelectPeriod && "cursor-pointer",
-                  )}
-                  onClick={() => onSelectPeriod?.(row.key)}
-                  disabled={!onSelectPeriod}
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {formatPickEmPeriodRange(row.weekStart, row.weekEnd)}
-                    </span>
-                    {row.youWon && (
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-primary">
-                        You won
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 font-medium text-foreground">
-                    {winnerLabel(row.groups)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {[pts, showPrizes && prizeTotal > 0 ? fmtPrize(prizeTotal) : null]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-2 px-1 text-[11px] text-muted-foreground/70">
-            Scroll to see every {periodNoun}. Season money prizes stay in the banner above.
-          </p>
-        </CollapsibleContent>
+        <CollapsibleContent className="pt-3">{table}</CollapsibleContent>
       </Collapsible>
     </div>
   );
