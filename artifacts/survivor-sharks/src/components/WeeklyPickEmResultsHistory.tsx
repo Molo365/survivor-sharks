@@ -299,6 +299,7 @@ export function WeeklyPickEmResultsHistory({
         </div>
         <p className="text-sm text-muted-foreground">
           Every {periodNoun} at a glance — who had the most correct picks that slate.
+          {onSelectPeriod ? " Tap a row to open that slate’s full results." : ""}
         </p>
         {table}
       </div>
