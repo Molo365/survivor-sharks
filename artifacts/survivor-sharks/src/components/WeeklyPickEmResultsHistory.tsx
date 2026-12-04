@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { Trophy } from "lucide-react";
+import { ChevronDown, Trophy } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -64,6 +64,8 @@ type PeriodRow = {
   youWon: boolean;
   noActivity: boolean;
 };
+
+const CHART_PREVIEW_WEEKENDS = 4;
 
 function WeeklyWinnersTable({
   rows,
@@ -185,6 +187,85 @@ function WinCountSummary({
   );
 }
 
+function WeeklyWinnersChartCard({
+  rows,
+  sport,
+  showPrizes,
+  onSelectPeriod,
+  periodNoun,
+  gradedWeeks,
+  weeksYouWon,
+  currentUserId,
+}: {
+  rows: PeriodRow[];
+  sport: string;
+  showPrizes: boolean;
+  onSelectPeriod?: (periodKey: string) => void;
+  periodNoun: string;
+  gradedWeeks: number;
+  weeksYouWon: number;
+  currentUserId?: number;
+}) {
+  const [showAllWeekends, setShowAllWeekends] = useState(false);
+  const canExpand = rows.length > CHART_PREVIEW_WEEKENDS;
+  const visibleRows =
+    showAllWeekends || !canExpand ? rows : rows.slice(-CHART_PREVIEW_WEEKENDS);
+
+  return (
+    <div className="space-y-3 rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-4 md:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Trophy className="h-5 w-5 shrink-0 text-yellow-400" />
+        <h3 className="font-bebas text-2xl tracking-wide text-foreground">Weekly winners</h3>
+        <span className="text-xs text-muted-foreground">
+          {gradedWeeks} of {rows.length} {periodNoun}
+          {rows.length === 1 ? "" : "s"} played
+        </span>
+        {weeksYouWon > 0 && (
+          <span className="ml-auto text-sm font-medium text-primary">You won {weeksYouWon}</span>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Who led each {periodNoun}.
+        {onSelectPeriod ? " Tap a row for that slate’s full results." : ""}
+      </p>
+      <WinCountSummary rows={rows} currentUserId={currentUserId} />
+      <div
+        className={cn(
+          showAllWeekends && rows.length > 10 && "max-h-[min(22rem,55vh)] overflow-y-auto pr-1",
+        )}
+      >
+        <WeeklyWinnersTable
+          rows={visibleRows}
+          sport={sport}
+          showPrizes={showPrizes}
+          onSelectPeriod={onSelectPeriod}
+        />
+      </div>
+      {canExpand && (
+        <button
+          type="button"
+          onClick={() => setShowAllWeekends((v) => !v)}
+          className={cn(
+            "flex w-full items-center justify-center gap-1.5 rounded-lg border border-border/40",
+            "bg-muted/15 px-3 py-2.5 text-sm font-medium text-muted-foreground",
+            "transition-colors hover:bg-muted/25 hover:text-foreground",
+          )}
+        >
+          {showAllWeekends ? "Show fewer weekends" : `View all ${rows.length} ${periodNoun}s`}
+          <ChevronDown
+            className={cn("h-4 w-4 transition-transform", showAllWeekends && "rotate-180")}
+          />
+        </button>
+      )}
+      {showPrizes && (
+        <p className="text-[11px] text-muted-foreground/70">
+          Weekly prize amounts are in the commissioner balance sheet. Season money stays in the banner above.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function WeeklyPickEmResultsHistory({
   poolId,
   sport,
@@ -281,28 +362,16 @@ export function WeeklyPickEmResultsHistory({
 
   if (variant === "chart") {
     return (
-      <div className="space-y-3 rounded-xl border border-yellow-500/20 bg-yellow-500/5 p-4 md:p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Trophy className="h-5 w-5 shrink-0 text-yellow-400" />
-          <h3 className="font-bebas text-2xl tracking-wide text-foreground">
-            Weekly winners
-          </h3>
-          <span className="text-xs text-muted-foreground">
-            {gradedWeeks} of {rows.length} {periodNoun}
-            {rows.length === 1 ? "" : "s"} played
-          </span>
-          {weeksYouWon > 0 && (
-            <span className="ml-auto text-sm font-medium text-primary">
-              You won {weeksYouWon}
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Every {periodNoun} at a glance — who had the most correct picks that slate.
-          {onSelectPeriod ? " Tap a row to open that slate’s full results." : ""}
-        </p>
-        {table}
-      </div>
+      <WeeklyWinnersChartCard
+        rows={rows}
+        sport={sport}
+        showPrizes={showPrizes}
+        onSelectPeriod={onSelectPeriod}
+        periodNoun={periodNoun}
+        gradedWeeks={gradedWeeks}
+        weeksYouWon={weeksYouWon}
+        currentUserId={user?.id}
+      />
     );
   }
 

@@ -4327,6 +4327,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
         {/* ── Today's Picks ── */}
         <TabsContent value="picks" className="m-0 focus-visible:outline-none">
           <div className="space-y-6">
+            {!poolEndedSoccerWeekly && (
             <PickEmWelcomePanel
               poolId={poolId}
               userId={user?.id}
@@ -4352,6 +4353,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                   : "Pick the winner of every MLB game today. Whoever has the most correct picks by end of day wins. Each game locks at first pitch. Postponed games are voided. Good luck! 🦈⚾"}
               </p>
             </PickEmWelcomePanel>
+            )}
 
           {isWc ? (
             <WcScheduleView poolId={poolId} commissionerId={commissionerId} />
@@ -4621,7 +4623,23 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
               </div>
             </div>
           ) : mlsWeeklyPoolClosed ? (
-            <div className="space-y-6">
+            <div className="space-y-5">
+              {leaderboard && leaderboard.entries.length > 0 ? (
+                <WeeklyPickEmPoolClosedPanel
+                  entries={leaderboard.entries}
+                  currentUserId={user?.id}
+                  cumulativeStandings={
+                    (leaderboard as PickEmLeaderboard & { standingsScope?: string }).standingsScope === "pool_cumulative"
+                  }
+                  omitPoolEndedHero={poolEndedSoccerWeekly}
+                />
+              ) : (
+                <WeeklyPickEmPoolClosedPanel
+                  entries={[]}
+                  currentUserId={user?.id}
+                  omitPoolEndedHero={poolEndedSoccerWeekly}
+                />
+              )}
               {showWeeklyPickEmHistory && (
                 <WeeklyPickEmResultsHistory
                   poolId={poolId}
@@ -4630,17 +4648,6 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                   variant="chart"
                   onSelectPeriod={openWeekResultsForPeriod}
                 />
-              )}
-              {leaderboard && leaderboard.entries.length > 0 ? (
-                <WeeklyPickEmPoolClosedPanel
-                  entries={leaderboard.entries}
-                  currentUserId={user?.id}
-                  cumulativeStandings={
-                    (leaderboard as PickEmLeaderboard & { standingsScope?: string }).standingsScope === "pool_cumulative"
-                  }
-                />
-              ) : (
-                <WeeklyPickEmPoolClosedPanel entries={[]} currentUserId={user?.id} />
               )}
             </div>
           ) : isMlsWeekly ? (

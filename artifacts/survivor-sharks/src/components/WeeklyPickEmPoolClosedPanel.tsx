@@ -8,9 +8,16 @@ type Props = {
   currentUserId?: number;
   /** When the API served pool-wide totals (ended MLS / Super League). */
   cumulativeStandings?: boolean;
+  /** Pool-ended hero is already shown above tabs (PoolEndedResult). */
+  omitPoolEndedHero?: boolean;
 };
 
-export function WeeklyPickEmPoolClosedPanel({ entries, currentUserId, cumulativeStandings }: Props) {
+export function WeeklyPickEmPoolClosedPanel({
+  entries,
+  currentUserId,
+  cumulativeStandings,
+  omitPoolEndedHero = false,
+}: Props) {
   const totalPicksGraded = entries.reduce((sum, e) => sum + e.picked, 0);
   const hasMeaningfulStandings = totalPicksGraded > 0;
   const topCorrect = entries[0]?.correct ?? 0;
@@ -22,16 +29,32 @@ export function WeeklyPickEmPoolClosedPanel({ entries, currentUserId, cumulative
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col items-center justify-center py-10 text-center border border-dashed border-border/50 rounded-lg bg-card/30">
-        <Trophy className="w-16 h-16 text-yellow-500/60 mb-4" />
-        <h3 className="font-bebas text-3xl tracking-widest mb-2 text-muted-foreground/70">POOL ENDED</h3>
-        <p className="text-muted-foreground">Results are final.</p>
-        {cumulativeStandings && hasMeaningfulStandings && (
-          <p className="text-xs text-muted-foreground/55 mt-2 max-w-sm">
-            Standings below are combined across every period this pool played.
-          </p>
-        )}
-      </div>
+      {!omitPoolEndedHero && (
+        <div className="flex flex-col items-center justify-center py-10 text-center border border-dashed border-border/50 rounded-lg bg-card/30">
+          <Trophy className="w-16 h-16 text-yellow-500/60 mb-4" />
+          <h3 className="font-bebas text-3xl tracking-widest mb-2 text-muted-foreground/70">POOL ENDED</h3>
+          <p className="text-muted-foreground">Results are final.</p>
+          {cumulativeStandings && hasMeaningfulStandings && (
+            <p className="text-xs text-muted-foreground/55 mt-2 max-w-sm">
+              Standings below are combined across every period this pool played.
+            </p>
+          )}
+        </div>
+      )}
+
+      {omitPoolEndedHero && hasMeaningfulStandings && (
+        <div className="flex items-center gap-2 text-muted-foreground/80">
+          <Trophy className="h-5 w-5 shrink-0 text-yellow-500/70" />
+          <div>
+            <h3 className="font-bebas text-xl tracking-wide text-foreground">Season results</h3>
+            {cumulativeStandings && (
+              <p className="text-xs text-muted-foreground/60">
+                Combined correct picks across every weekend this pool played.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {!hasMeaningfulStandings ? (
         <div className="rounded-xl border border-border/40 bg-muted/15 px-5 py-4 text-sm text-muted-foreground text-center">
