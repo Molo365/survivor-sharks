@@ -2729,6 +2729,8 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
   const [weekResultsInitialWeek, setWeekResultsInitialWeek] = useState<number | undefined>(
     undefined,
   );
+  /** When set, prev-week modal opens on that calendar period (weekly winners chart). */
+  const [weekResultsPeriodKey, setWeekResultsPeriodKey] = useState<string | null>(null);
   const [prevWeekPickDetail, setPrevWeekPickDetail] = useState<{
     userId: number;
     playerLabel: string;
@@ -2799,6 +2801,20 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
     }
     return null;
   }, [pickEmPeriods, prevWeekResults]);
+  const weekResultsPeriodMeta = useMemo(() => {
+    if (!weekResultsPeriodKey || !pickEmPeriods?.periods?.length) return null;
+    return pickEmPeriods.periods.find((p) => p.key === weekResultsPeriodKey) ?? null;
+  }, [weekResultsPeriodKey, pickEmPeriods]);
+  const weekResultsModalDates = weekResultsPeriodMeta
+    ? {
+        weekStart: weekResultsPeriodMeta.weekStart,
+        weekEnd: weekResultsPeriodMeta.weekEnd,
+      }
+    : prevWeekBannerDates;
+  const openWeekResultsForPeriod = useCallback((periodKey: string) => {
+    setWeekResultsPeriodKey(periodKey);
+    setWeekResultsOpen(true);
+  }, []);
   const showPrevWeekWinnerBanner =
     effectivePrevWeekWinnerGroups.length > 0 && prevWeekBannerDates != null;
   const enableWeeklyWinnerPickDetail = isWeekly && !isMlsWeekly;
@@ -3856,7 +3872,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
         currentUserId={user?.id ?? 0}
       />
     )}
-    {weekResultsOpen && prevWeekBannerDates && (
+    {weekResultsOpen && weekResultsModalDates && (
       <PrevWeekResultsModal
         open={weekResultsOpen}
         isNbaAts={isNbaAts}
@@ -3864,16 +3880,21 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
         onClose={() => {
           setWeekResultsOpen(false);
           setWeekResultsInitialWeek(undefined);
+          setWeekResultsPeriodKey(null);
         }}
         poolId={poolId}
         currentWeek={poolDetail?.currentWeek ?? 1}
         initialWeek={weekResultsInitialWeek}
-        weekStart={prevWeekBannerDates.weekStart}
-        weekEnd={prevWeekBannerDates.weekEnd}
-        defaultPeriodStart={pickEmPeriods?.previousPeriod?.key ?? prevWeekBannerDates.weekStart}
+        weekStart={weekResultsModalDates.weekStart}
+        weekEnd={weekResultsModalDates.weekEnd}
+        defaultPeriodStart={
+          weekResultsPeriodKey
+          ?? pickEmPeriods?.previousPeriod?.key
+          ?? weekResultsModalDates.weekStart
+        }
         completedPeriods={pickEmPeriods?.periods}
-        singlePreviousPeriod={sport === "superleague"}
-        entries={prevWeekResults?.entries ?? []}
+        singlePreviousPeriod={sport === "superleague" && !weekResultsPeriodKey}
+        entries={weekResultsPeriodKey ? [] : (prevWeekResults?.entries ?? [])}
         currentUserId={user?.id ?? null}
         tiebreakerActualRuns={(prevWeekResults as any)?.tiebreakerActualRuns ?? null}
         tiebreakerActualStrikeouts={(prevWeekResults as any)?.tiebreakerActualStrikeouts ?? null}
@@ -4607,10 +4628,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                   sport={sport}
                   showPrizes={showWeeklyPickEmPrizes}
                   variant="chart"
-                  onSelectPeriod={(key) => {
-                    setSelectedPeriodStart(key);
-                    setSoccerLbScope("period");
-                  }}
+                  onSelectPeriod={openWeekResultsForPeriod}
                 />
               )}
               {leaderboard && leaderboard.entries.length > 0 ? (
