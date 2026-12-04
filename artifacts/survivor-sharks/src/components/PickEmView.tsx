@@ -5731,8 +5731,23 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                   <CommissionerWeeklyPickEmBalances poolId={poolId} />
                 )}
 
+              {!isRecurring &&
+                isMlsWeekly &&
+                poolDetail?.entryFee != null &&
+                poolDetail.entryFee > 0 &&
+                poolDetail.poolType === "pickem" && (
+                  <CommissionerWeeklyPickEmBalances
+                    poolId={poolId}
+                    title={
+                      sport === "championsleague"
+                        ? "Tournament balance sheet"
+                        : "Final balance sheet"
+                    }
+                  />
+                )}
+
               {sport === "championsleague" &&
-                isWeekly &&
+                pickFrequency === "weekly" &&
                 isRecurring &&
                 poolDetail?.entryFee != null &&
                 poolDetail.entryFee > 0 &&
@@ -5747,6 +5762,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                 !isRecurring &&
                 !isWc &&
                 sport !== "championsleague" &&
+                !isMlsWeekly &&
                 poolDetail?.entryFee != null &&
                 poolDetail.entryFee > 0 &&
                 poolDetail.poolType === "pickem" && (

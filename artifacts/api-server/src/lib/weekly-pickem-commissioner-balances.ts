@@ -10,7 +10,8 @@ import {
   type PickEmPeriodPrizeTarget,
 } from "./pickem-period-prize-engine";
 import {
-  isWeeklyPickEmPayoutModelPool,
+  isEndedRecurringWeeklyPickEmLedgerPool,
+  isWeeklyPickEmRecurringLedgerPool,
   resolveWeeklyPickEmPayoutModel,
   isWeeklyPickEmCommissionerBalancesPool,
   isWeeklyPickEmOneShotCommissionerBalancesPool,
@@ -183,6 +184,21 @@ type PeriodSpec = {
   target: PickEmPeriodPrizeTarget;
 };
 
+function poolUsesRecurringWeeklyPeriodLedger(pool: typeof poolsTable.$inferSelect): boolean {
+  return (
+    pool.isRecurring === true ||
+    isEndedRecurringWeeklyPickEmLedgerPool({
+      sport: pool.sport,
+      poolType: pool.poolType,
+      pickFrequency: pool.pickFrequency,
+      isRecurring: pool.isRecurring,
+      weeklyPickEmPayoutModel: pool.weeklyPickEmPayoutModel,
+      weeklyBonusEnabled: pool.weeklyBonusEnabled,
+      currentWeek: pool.currentWeek,
+    })
+  );
+}
+
 async function listCompletedPeriodSpecs(
   pool: typeof poolsTable.$inferSelect,
   poolId: number,
@@ -194,7 +210,7 @@ async function listCompletedPeriodSpecs(
     sport === "nhl" &&
     pool.poolType === "pickem" &&
     pool.pickFrequency === "weekly" &&
-    pool.isRecurring
+    poolUsesRecurringWeeklyPeriodLedger(pool)
   ) {
     for (let w = 1; w < pool.currentWeek; w++) {
       const { days } = getNhlWeekBounds(
@@ -213,7 +229,12 @@ async function listCompletedPeriodSpecs(
     return specs;
   }
 
-  if (sport === "mlb" && pool.poolType === "pickem" && pool.pickFrequency === "weekly" && pool.isRecurring) {
+  if (
+    sport === "mlb" &&
+    pool.poolType === "pickem" &&
+    pool.pickFrequency === "weekly" &&
+    poolUsesRecurringWeeklyPeriodLedger(pool)
+  ) {
     for (let w = 1; w < pool.currentWeek; w++) {
       const bounds = mlbPickEmWeekBounds(pool, w);
       specs.push({
@@ -231,7 +252,7 @@ async function listCompletedPeriodSpecs(
     (sport === "mls" || sport === "superleague" || sport === "championsleague") &&
     pool.poolType === "pickem" &&
     pool.pickFrequency === "weekly" &&
-    pool.isRecurring
+    poolUsesRecurringWeeklyPeriodLedger(pool)
   ) {
     if (sport === "championsleague") {
       const payoutModel = resolveWeeklyPickEmPayoutModel(pool);
@@ -263,7 +284,7 @@ async function listCompletedPeriodSpecs(
   }
 
   const todayEt = getTodayEtDate();
-  if (pool.poolType === "pickem" && pool.pickFrequency === "weekly" && pool.isRecurring) {
+  if (pool.poolType === "pickem" && pool.pickFrequency === "weekly" && poolUsesRecurringWeeklyPeriodLedger(pool)) {
     for (let w = 1; w < pool.currentWeek; w++) {
       const bounds = genericWeekBoundsFromCurrentWeek(pool, w, todayEt);
       specs.push({
@@ -466,7 +487,7 @@ export async function buildWeeklyPickEmCommissionerBalanceSheet(
   const payoutModel = isOneShot ? null : resolveWeeklyPickEmPayoutModel(pool);
   const useIncrementalEntryCollection =
     (isOneShot && entryFee > 0)
-    || (isWeeklyPickEmPayoutModelPool(pool)
+    || (isWeeklyPickEmRecurringLedgerPool(pool)
       && entryFee > 0
       && (payoutModel === "period_pot" || payoutModel === "season_budget"));
 

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  isEndedRecurringWeeklyPickEmLedgerPool,
   isPickemWeeklyCommissionerBalancesPool,
   isWeeklyPickEmCommissionerBalancesPool,
   isWeeklyPickEmOneShotCommissionerBalancesPool,
@@ -154,6 +155,23 @@ describe("weekly-pickem-payout-model", () => {
       }),
       true,
     );
+  });
+
+  it("keeps ended Super League recurring on the season ledger, not one-shot", () => {
+    const ended = {
+      sport: "superleague",
+      poolType: "pickem",
+      pickFrequency: "weekly",
+      isRecurring: false,
+      entryFee: 300,
+      currentWeek: 12,
+      weeklyPickEmPayoutModel: "season_budget",
+    } as const;
+    assert.equal(isEndedRecurringWeeklyPickEmLedgerPool(ended), true);
+    assert.equal(isWeeklyPickEmOneShotCommissionerBalancesPool(ended), false);
+    assert.equal(isWeeklyPickEmCommissionerBalancesPool(ended), true);
+    assert.equal(isPickemWeeklyCommissionerBalancesPool(ended), true);
+    assert.equal(resolveWeeklyPickEmPayoutModel(ended), "season_budget");
   });
 
   it("commissioner balances require paid recurring weekly pickem", () => {
