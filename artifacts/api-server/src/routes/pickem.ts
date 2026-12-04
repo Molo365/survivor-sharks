@@ -3162,8 +3162,14 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
         eq(pickemPicksTable.poolId, poolId),
         inArray(pickemPicksTable.gameDate, championsLeagueDates.length > 0 ? championsLeagueDates : [""]),
       )
-    : endedCalendarSoccerFinalStandings
+    : endedCalendarSoccerFinalStandings && !periodStartParam
     ? eq(pickemPicksTable.poolId, poolId)
+    : isCalendarSoccerWeekly && calendarSoccerWeekBounds
+    ? and(
+        eq(pickemPicksTable.poolId, poolId),
+        gte(pickemPicksTable.gameDate, calendarSoccerWeekBounds.weekStart),
+        lte(pickemPicksTable.gameDate, calendarSoccerWeekBounds.weekEnd),
+      )
     : isNhlPickemWeeklyLb && nhlLeaderboardWeek !== null
     ? and(
         eq(pickemPicksTable.poolId, poolId),
@@ -3742,7 +3748,8 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     poolId,
     week: pool.currentWeek,
     isWeekly: isWeekly || undefined,
-    standingsScope: endedCalendarSoccerFinalStandings ? "pool_cumulative" : undefined,
+    standingsScope:
+      endedCalendarSoccerFinalStandings && !periodStartParam ? "pool_cumulative" : undefined,
     weekStart: championsLeagueDates[0] ?? effectiveLbWeekBounds?.weekStart ?? weekBounds?.weekStart ?? null,
     weekEnd: championsLeagueDates.at(-1) ?? effectiveLbWeekBounds?.weekEnd ?? weekBounds?.weekEnd ?? null,
     phase,
