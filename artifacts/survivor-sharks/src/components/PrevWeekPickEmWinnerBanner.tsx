@@ -1,12 +1,7 @@
 import { Trophy } from "lucide-react";
-import type { PickEmLeaderboardEntry } from "@workspace/api-client-react";
+import type { PrevWeekWinnerGroup } from "@/lib/pickEmPrevWeekWinners";
 
-export type PrevWeekWinnerGroup = {
-  entries: PickEmLeaderboardEntry[];
-  correct: number;
-  picked: number;
-  prizeWon: number | null;
-};
+export type { PrevWeekWinnerGroup };
 
 function formatWeekRange(weekStart: string, weekEnd: string): string {
   const fmt = (iso: string) =>

@@ -92,6 +92,11 @@ import {
 } from "@/components/PrevWeekPickEmWinnerBanner";
 import { PickEmWeeklyPickDetailDialog } from "@/components/PickEmWeeklyPickDetailDialog";
 import { WeeklyPickEmPoolClosedPanel } from "@/components/WeeklyPickEmPoolClosedPanel";
+import { WeeklyPickEmResultsHistory } from "@/components/WeeklyPickEmResultsHistory";
+import {
+  buildPrevWeekWinnerGroups,
+  groupPrevWeekWinners,
+} from "@/lib/pickEmPrevWeekWinners";
 import { NflMatchupStatsTrigger, nflMatchupGameFromTeams } from "@/components/NflMatchupStatsTrigger";
 import { NbaMatchupStatsTrigger, nbaMatchupGameFromTeams } from "@/components/NbaMatchupStatsTrigger";
 import { nbaSeasonYearFromDate } from "@/lib/nbaSeasonYear";
@@ -131,47 +136,6 @@ function authedFetch<T>(url: string): Promise<T> {
     if (!r.ok) throw new Error("Request failed");
     return r.json() as Promise<T>;
   });
-}
-
-function groupPrevWeekWinners(entries: PickEmLeaderboardEntry[]): PrevWeekWinnerGroup[] {
-  const paidEntries = entries.filter((entry) => entry.prizeWon != null);
-  const selectedEntries = paidEntries.length > 0
-    ? paidEntries
-    : entries.length > 0
-      ? entries.filter((entry) => entry.correct === entries[0].correct)
-      : [];
-
-  const groups = new Map<string, PrevWeekWinnerGroup>();
-  for (const entry of selectedEntries) {
-    // Include rank and payout so a tiebreaker-resolved same-score result
-    // cannot be merged with a different paid rank.
-    const rankKey = entry.prizeWon != null ? entry.rank : entry.correct;
-    const key = `${rankKey}:${entry.correct}:${entry.picked}:${entry.prizeWon ?? "none"}`;
-    const existing = groups.get(key);
-    if (existing) {
-      existing.entries.push(entry);
-    } else {
-      groups.set(key, {
-        entries: [entry],
-        correct: entry.correct,
-        picked: entry.picked,
-        prizeWon: entry.prizeWon ?? null,
-      });
-    }
-  }
-
-  return Array.from(groups.values());
-}
-
-function buildPrevWeekWinnerGroups(
-  prevWeekResults: { hasResults?: boolean; entries?: PickEmLeaderboardEntry[] } | undefined,
-): PrevWeekWinnerGroup[] {
-  if (!prevWeekResults?.entries?.length) return [];
-  const entries = prevWeekResults.hasResults
-    ? prevWeekResults.entries
-    : prevWeekResults.entries.filter((entry) => entry.picked > 0);
-  if (entries.length === 0) return [];
-  return groupPrevWeekWinners(entries);
 }
 
 function dashboardLastWinnersToGroups(
@@ -2723,10 +2687,12 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
           : "Week";
   const [selectedPeriodStart, setSelectedPeriodStart] = useState<string | null>(null);
   const [championsLbScope, setChampionsLbScope] = useState<"matchday" | "tournament">("matchday");
+  const [soccerLbScope, setSoccerLbScope] = useState<"season" | "period">("season");
 
   useEffect(() => {
     setSelectedPeriodStart(null);
     setChampionsLbScope("matchday");
+    setSoccerLbScope("season");
   }, [poolId]);
 
   const { data: pickEmPeriods, isLoading: pickEmPeriodsLoading } = useQuery({
@@ -2888,7 +2854,17 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
       ? ((slate as { startsAt?: string } | undefined)?.startsAt ?? poolDetail?.initialPeriodStart ?? null)
       : null);
 
-  const periodLeaderboardParams = activePeriodStart ? { periodStart: activePeriodStart } : undefined;
+  const poolEndedSoccerWeekly =
+    (sport === "mls" || sport === "superleague")
+    && pickFrequency === "weekly"
+    && poolDetail?.isActive === false;
+  const periodLbKey =
+    poolEndedSoccerWeekly && soccerLbScope === "season" ? undefined : activePeriodStart;
+  const periodLeaderboardParams = periodLbKey ? { periodStart: periodLbKey } : undefined;
+  const showWeeklyPickEmHistory =
+    (sport === "mls" || sport === "superleague") && pickFrequency === "weekly";
+  const showWeeklyPickEmPrizes =
+    (poolDetail?.entryFee ?? 0) > 0 && (isRecurring || poolEndedSoccerWeekly);
   const {
     data: leaderboardDefault,
     isLoading: lbLoadingDefault,
@@ -5440,9 +5416,45 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
 
         {/* ── Leaderboard (simple standings) ── */}
         <TabsContent value="leaderboard" className="m-0 focus-visible:outline-none">
+          {showWeeklyPickEmHistory && (
+            <WeeklyPickEmResultsHistory
+              poolId={poolId}
+              sport={sport}
+              showPrizes={showWeeklyPickEmPrizes}
+              onSelectPeriod={(key) => {
+                setSoccerLbScope("period");
+                setSelectedPeriodStart(key);
+              }}
+            />
+          )}
           {isNbaAts && isRecurring && nbaAtsPeriodResults.length > 0 && (
             <div className="mb-4">
               <CrazyEightsPeriodResults results={nbaAtsPeriodResults} />
+            </div>
+          )}
+          {poolEndedSoccerWeekly && (
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70 mr-1">
+                Standings
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={soccerLbScope === "season" ? "default" : "outline"}
+                className="font-bebas text-sm tracking-wider h-8"
+                onClick={() => setSoccerLbScope("season")}
+              >
+                Whole season
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={soccerLbScope === "period" ? "default" : "outline"}
+                className="font-bebas text-sm tracking-wider h-8"
+                onClick={() => setSoccerLbScope("period")}
+              >
+                {sport === "superleague" ? "This weekend" : "This week"}
+              </Button>
             </div>
           )}
           {lbLoading ? (
@@ -5465,6 +5477,17 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
               </p>
               <p className="text-sm mt-1">Make picks to appear on the leaderboard.</p>
             </div>
+          ) : poolEndedSoccerWeekly
+            && soccerLbScope === "season"
+            && (leaderboard as PickEmLeaderboard & { standingsScope?: string }).standingsScope
+              === "pool_cumulative"
+            && leaderboard.entries.length > 0 ? (
+            <PickEmCompactStandings
+              title="Season standings"
+              subtitle="Total correct picks across every weekend this pool played."
+              entries={leaderboard.entries}
+              currentUserId={user?.id ?? null}
+            />
           ) : (isWeekly || isMlsWeekly) && leaderboard.weekStart && leaderboard.weekEnd ? (
             <div className="space-y-4">
               {sport === "championsleague" && (
