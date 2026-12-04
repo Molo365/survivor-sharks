@@ -25,9 +25,39 @@ export function isWeeklyPickEmPayoutModelPool(pool: WeeklyPickEmPayoutPool): boo
   );
 }
 
+/**
+ * Recurring weekly pick-em that was wind-down ended (`isRecurring: false`) but still needs
+ * the multi-week commissioner ledger (Super League / MLS / etc.), not one-shot contest math.
+ */
+export function isEndedRecurringWeeklyPickEmLedgerPool(
+  pool: WeeklyPickEmPayoutPool & { currentWeek?: number | null },
+): boolean {
+  if (pool.poolType !== "pickem" || pool.pickFrequency !== "weekly" || pool.isRecurring !== false) {
+    return false;
+  }
+  if (!(RECURRING_PICKEM_SPORTS as readonly string[]).includes(pool.sport)) {
+    return false;
+  }
+  if (
+    pool.weeklyPickEmPayoutModel === "period_pot" ||
+    pool.weeklyPickEmPayoutModel === "season_budget"
+  ) {
+    return true;
+  }
+  if (pool.weeklyBonusEnabled === true) return true;
+  return (pool.currentWeek ?? 0) > 1;
+}
+
+/** Active or ended recurring weekly pick-em that uses the season / period ledger. */
+export function isWeeklyPickEmRecurringLedgerPool(
+  pool: WeeklyPickEmPayoutPool & { currentWeek?: number | null },
+): boolean {
+  return isWeeklyPickEmPayoutModelPool(pool) || isEndedRecurringWeeklyPickEmLedgerPool(pool);
+}
+
 /** Stored column with legacy inference from weeklyBonusEnabled. */
 export function resolveWeeklyPickEmPayoutModel(pool: WeeklyPickEmPayoutPool): WeeklyPickEmPayoutModel | null {
-  if (!isWeeklyPickEmPayoutModelPool(pool)) return null;
+  if (!isWeeklyPickEmRecurringLedgerPool(pool)) return null;
   if (pool.weeklyPickEmPayoutModel === "period_pot" || pool.weeklyPickEmPayoutModel === "season_budget") {
     return pool.weeklyPickEmPayoutModel;
   }
@@ -73,12 +103,15 @@ export function isWeeklyPickEmCommissionerBalancesPool(pool: {
   sport: string;
   poolType: string;
   pickFrequency: string;
-  isRecurring: boolean;
+  isRecurring?: boolean | null;
   entryFee: number | null;
+  weeklyPickEmPayoutModel?: string | null;
+  weeklyBonusEnabled?: boolean | null;
+  currentWeek?: number | null;
 }): boolean {
-  if (!pool.isRecurring || pool.pickFrequency !== "weekly" || pool.poolType !== "pickem") return false;
+  if (pool.pickFrequency !== "weekly" || pool.poolType !== "pickem") return false;
   if (pool.entryFee == null || pool.entryFee <= 0) return false;
-  return isWeeklyPickEmPayoutModelPool(pool);
+  return isWeeklyPickEmRecurringLedgerPool(pool);
 }
 
 export function isWeeklyPickEmOneShotCommissionerBalancesPool(pool: {
@@ -87,11 +120,27 @@ export function isWeeklyPickEmOneShotCommissionerBalancesPool(pool: {
   pickFrequency: string;
   isRecurring?: boolean | null;
   entryFee: number | null;
+  weeklyPickEmPayoutModel?: string | null;
+  weeklyBonusEnabled?: boolean | null;
+  currentWeek?: number | null;
 }): boolean {
   if (pool.poolType !== "pickem" || pool.pickFrequency !== "weekly" || pool.isRecurring !== false) {
     return false;
   }
   if (pool.entryFee == null || pool.entryFee <= 0) return false;
+  if (
+    isEndedRecurringWeeklyPickEmLedgerPool({
+      sport: pool.sport,
+      poolType: pool.poolType,
+      pickFrequency: pool.pickFrequency,
+      isRecurring: false,
+      weeklyPickEmPayoutModel: pool.weeklyPickEmPayoutModel,
+      weeklyBonusEnabled: pool.weeklyBonusEnabled,
+      currentWeek: pool.currentWeek,
+    })
+  ) {
+    return false;
+  }
   return (ONE_SHOT_WEEKLY_PICKEM_SPORTS as readonly string[]).includes(pool.sport);
 }
 
@@ -102,17 +151,11 @@ export function isPickemWeeklyCommissionerBalancesPool(pool: {
   pickFrequency: string;
   isRecurring?: boolean | null;
   entryFee: number | null;
+  weeklyPickEmPayoutModel?: string | null;
+  weeklyBonusEnabled?: boolean | null;
+  currentWeek?: number | null;
 }): boolean {
-  return (
-    isWeeklyPickEmCommissionerBalancesPool({
-      sport: pool.sport,
-      poolType: pool.poolType,
-      pickFrequency: pool.pickFrequency,
-      isRecurring: pool.isRecurring === true,
-      entryFee: pool.entryFee,
-    })
-    || isWeeklyPickEmOneShotCommissionerBalancesPool(pool)
-  );
+  return isWeeklyPickEmCommissionerBalancesPool(pool) || isWeeklyPickEmOneShotCommissionerBalancesPool(pool);
 }
 
 export function weeklyPickEmOneShotContestPeriodKey(week: number): string {

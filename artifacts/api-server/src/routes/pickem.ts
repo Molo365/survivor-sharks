@@ -2911,15 +2911,7 @@ router.get("/commissioner-balances", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Pool not found" });
     return;
   }
-  if (
-    !isPickemWeeklyCommissionerBalancesPool({
-      sport: pool.sport,
-      poolType: pool.poolType,
-      pickFrequency: pool.pickFrequency,
-      isRecurring: pool.isRecurring,
-      entryFee: pool.entryFee,
-    })
-  ) {
+  if (!isPickemWeeklyCommissionerBalancesPool(pool)) {
     res.status(400).json({ error: "Commissioner balances are only for paid weekly pick-em pools" });
     return;
   }
@@ -2949,15 +2941,7 @@ router.patch("/commissioner-balances", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Pool not found" });
     return;
   }
-  if (
-    !isPickemWeeklyCommissionerBalancesPool({
-      sport: pool.sport,
-      poolType: pool.poolType,
-      pickFrequency: pool.pickFrequency,
-      isRecurring: pool.isRecurring,
-      entryFee: pool.entryFee,
-    })
-  ) {
+  if (!isPickemWeeklyCommissionerBalancesPool(pool)) {
     res.status(400).json({ error: "Commissioner balances are only for paid weekly pick-em pools" });
     return;
   }
