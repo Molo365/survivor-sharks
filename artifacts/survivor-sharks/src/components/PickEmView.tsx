@@ -4600,17 +4600,31 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
               </div>
             </div>
           ) : mlsWeeklyPoolClosed ? (
-            leaderboard && leaderboard.entries.length > 0 ? (
-              <WeeklyPickEmPoolClosedPanel
-                entries={leaderboard.entries}
-                currentUserId={user?.id}
-                cumulativeStandings={
-                  (leaderboard as PickEmLeaderboard & { standingsScope?: string }).standingsScope === "pool_cumulative"
-                }
-              />
-            ) : (
-              <WeeklyPickEmPoolClosedPanel entries={[]} currentUserId={user?.id} />
-            )
+            <div className="space-y-6">
+              {showWeeklyPickEmHistory && (
+                <WeeklyPickEmResultsHistory
+                  poolId={poolId}
+                  sport={sport}
+                  showPrizes={showWeeklyPickEmPrizes}
+                  variant="chart"
+                  onSelectPeriod={(key) => {
+                    setSelectedPeriodStart(key);
+                    setSoccerLbScope("period");
+                  }}
+                />
+              )}
+              {leaderboard && leaderboard.entries.length > 0 ? (
+                <WeeklyPickEmPoolClosedPanel
+                  entries={leaderboard.entries}
+                  currentUserId={user?.id}
+                  cumulativeStandings={
+                    (leaderboard as PickEmLeaderboard & { standingsScope?: string }).standingsScope === "pool_cumulative"
+                  }
+                />
+              ) : (
+                <WeeklyPickEmPoolClosedPanel entries={[]} currentUserId={user?.id} />
+              )}
+            </div>
           ) : isMlsWeekly ? (
             <div className="space-y-6">
               {/* Last Week's Winner banner */}
