@@ -89,6 +89,7 @@ import {
 } from "../lib/pickem-periods";
 import { mergeWeeklySoccerLeaderboardAggregates } from "../lib/pickem-leaderboard-members";
 import {
+  expandNhlSatSunWeekendFromPickDates,
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
   isNhlWeeklyPickemPool,
@@ -2586,6 +2587,25 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
     });
   }
 
+  let nhlPrevTiebreakerGames = isNhl && !pool.sandboxMode && prevSundayGames
+    ? prevSundayGames
+    : null;
+  if (isNhlPickemWeekly && !pool.sandboxMode && dailyAggregates.length > 0) {
+    const pickDates = [...new Set(dailyAggregates.map((r) => r.gameDate))].sort();
+    const anchorDays = [prevWeekBounds.weekStart, prevWeekBounds.weekEnd];
+    if (pickDates.length > 0 && !pickDates.some((d) => anchorDays.includes(d))) {
+      const weekendDays = expandNhlSatSunWeekendFromPickDates(pickDates);
+      const seasonType = pool.isPreseason ? 1 : 2;
+      const slates = await Promise.all(
+        weekendDays.map((d) => fetchGamesForDate("nhl", d.replace(/-/g, ""), seasonType)),
+      );
+      nhlPrevTiebreakerGames = slates.flat().filter(
+        (g) => g.seasonType === seasonType
+          && weekendDays.includes(formatCalendarDateEt(new Date(g.date))),
+      );
+    }
+  }
+
   // allGraded / weekTopCorrect needed for tiebreaker rank resolution and prize computation below.
   const allGraded = hasResults && allGradedPrev;
   let weekTopCorrect = -1;
@@ -2626,12 +2646,19 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
   let tiebreakerActualPenaltyMinutes: number | null = null;
   let tiebreakerColumnHeader: string | undefined;
   let tiebreakerMatchup: TiebreakerMatchupPayload | undefined;
-  if (isNhl && !pool.sandboxMode && prevSundayGames && prevSundayGames.length > 0) {
-    const sorted = [...prevSundayGames].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    const tiebreakerGame = sorted[sorted.length - 1]!;
+  if (isNhl && !pool.sandboxMode && nhlPrevTiebreakerGames && nhlPrevTiebreakerGames.length > 0) {
+    const pickDates = [...new Set(dailyAggregates.map((r) => r.gameDate))].sort();
+    const weekendDays = pickDates.length > 0
+      ? expandNhlSatSunWeekendFromPickDates(pickDates)
+      : [prevWeekBounds.weekStart, prevWeekBounds.weekEnd];
+    const sundayEt = lastSundayEtFromWeekendDays(weekendDays);
+    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlPrevTiebreakerGames, sundayEt)
+      ?? nhlPrevTiebreakerGames.sort(
+        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+      ).at(-1)!;
     tiebreakerGameStarted = hasGameStarted(tiebreakerGame.date);
     tiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
-    if (tiebreakerGame.isCompleted) {
+    if (tiebreakerGame.isCompleted || tiebreakerGame.status === "final") {
       const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
       tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
       tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
@@ -3508,10 +3535,12 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       anchorWeekendDays,
     );
     const pickOnlyDays = [...new Set(nhlTbPickRows.map((p) => p.gameDate))].sort();
-    const sundayEt = lastSundayEtFromWeekendDays(
-      pickOnlyDays.length > 0 ? pickOnlyDays : pickDrivenWeekendDays,
-    )
-      ?? nhlLbSundayEt
+    const tiebreakerWeekendDays =
+      pickOnlyDays.length > 0
+        ? expandNhlSatSunWeekendFromPickDates(pickOnlyDays)
+        : pickDrivenWeekendDays;
+    const sundayEt = lastSundayEtFromWeekendDays(tiebreakerWeekendDays)
+      ?? (pickOnlyDays.length === 0 ? nhlLbSundayEt : undefined)
       ?? undefined;
     const storedTiebreaker = !pool.sandboxMode
       ? await loadNhlPickemWeekTiebreakerActual(poolId, nhlTbWeekNumber)
@@ -3555,6 +3584,9 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
         const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
         tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
         tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
+        if (tiebreakerActualShotsOnGoal == null && storedTiebreaker?.actualShotsOnGoal != null) {
+          tiebreakerActualShotsOnGoal = storedTiebreaker.actualShotsOnGoal;
+        }
         if (!pool.sandboxMode && stats.shotsOnGoal != null) {
           await upsertNhlPickemWeekTiebreakerActual(
             poolId,

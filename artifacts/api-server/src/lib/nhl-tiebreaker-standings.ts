@@ -1,5 +1,34 @@
 import { formatCalendarDateEt, formatDateEtDash, type EspnGame } from "./espn";
 
+function dayOfWeekEtYmd(ymd: string): number {
+  const [y, m, day] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, day!)).getUTCDay();
+}
+
+function addDaysEtYmd(ymd: string, delta: number): string {
+  const [y, m, day] = ymd.split("-").map(Number);
+  const d = new Date(Date.UTC(y!, m! - 1, day!));
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Sat/Sun ET days covering the picks (adds missing partner day on the same weekend). */
+export function expandNhlSatSunWeekendFromPickDates(pickDates: string[]): string[] {
+  const days = new Set<string>();
+  for (const d of pickDates) {
+    days.add(d);
+    const dow = dayOfWeekEtYmd(d);
+    if (dow === 6) days.add(addDaysEtYmd(d, 1));
+    else if (dow === 0) days.add(addDaysEtYmd(d, -1));
+  }
+  return [...days].sort();
+}
+
+function pickDatesOverlapAnchor(pickDates: string[], anchorDays: string[]): boolean {
+  const anchor = new Set(anchorDays);
+  return pickDates.some((d) => anchor.has(d));
+}
+
 /** Pick dates win when pool week anchors drift from stored pick `gameDate`s. */
 export function deriveNhlPickemWeekendDaysFromPicks(
   picks: { gameDate: string }[],
@@ -7,6 +36,9 @@ export function deriveNhlPickemWeekendDaysFromPicks(
 ): string[] {
   if (picks.length === 0) return anchorDays;
   const fromPicks = [...new Set(picks.map((p) => p.gameDate))].sort();
+  if (!pickDatesOverlapAnchor(fromPicks, anchorDays)) {
+    return expandNhlSatSunWeekendFromPickDates(fromPicks);
+  }
   return [...new Set([...anchorDays, ...fromPicks])].sort();
 }
 
@@ -32,11 +64,13 @@ export async function resolveNhlPickemTiebreakerSlate(
   fetchDate: (espnYyyymmdd: string) => Promise<EspnGame[]>,
 ): Promise<EspnGame[]> {
   const pickIds = new Set(picks.map((p) => p.gameId));
-  const pickDates = [...new Set(picks.map((p) => p.gameDate))];
+  const pickDates = [...new Set(picks.map((p) => p.gameDate))].sort();
   const effectiveWeekendDays =
-    picks.length > 0 && pickDates.some((d) => !weekendDaysEt.includes(d))
-      ? [...new Set([...weekendDaysEt, ...pickDates])].sort()
-      : weekendDaysEt;
+    picks.length > 0 && !pickDatesOverlapAnchor(pickDates, weekendDaysEt)
+      ? expandNhlSatSunWeekendFromPickDates(pickDates)
+      : picks.length > 0 && pickDates.some((d) => !weekendDaysEt.includes(d))
+        ? [...new Set([...weekendDaysEt, ...pickDates])].sort()
+        : weekendDaysEt;
   const onWeekendDay = (g: EspnGame) =>
     effectiveWeekendDays.includes(formatCalendarDateEt(new Date(g.date)));
 
