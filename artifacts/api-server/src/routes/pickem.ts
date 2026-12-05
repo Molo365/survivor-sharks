@@ -3539,9 +3539,13 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       pickOnlyDays.length > 0
         ? expandNhlSatSunWeekendFromPickDates(pickOnlyDays)
         : pickDrivenWeekendDays;
-    const sundayEt = lastSundayEtFromWeekendDays(tiebreakerWeekendDays)
-      ?? (pickOnlyDays.length === 0 ? nhlLbSundayEt : undefined)
-      ?? undefined;
+    const sundayEt = (() => {
+      const fromWeekend = lastSundayEtFromWeekendDays(tiebreakerWeekendDays);
+      const fromPeriod = nhlPickemWeekBounds?.weekEnd;
+      const candidates = [fromWeekend, fromPeriod].filter(Boolean).sort();
+      if (candidates.length > 0) return candidates.at(-1);
+      return pickOnlyDays.length === 0 ? nhlLbSundayEt ?? undefined : undefined;
+    })();
     const storedTiebreaker = !pool.sandboxMode
       ? await loadNhlPickemWeekTiebreakerActual(poolId, nhlTbWeekNumber)
       : null;
@@ -3558,10 +3562,16 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       slateSeed,
       nhlTbPickRows,
       nhlTbSeasonType,
-      pickDrivenWeekendDays,
+      tiebreakerWeekendDays,
       (d) => fetchGamesForDate("nhl", d, nhlTbSeasonType),
     );
-    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, sundayEt);
+    let tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, sundayEt);
+    if (!tiebreakerGame && nhlTbPickRows.length > 0 && nhlTbSlate.length > 0) {
+      const pickGameIds = new Set(nhlTbPickRows.map((p) => p.gameId));
+      const pickGamesOnSlate = nhlTbSlate.filter((g) => pickGameIds.has(g.id));
+      tiebreakerGame = pickNhlWeeklyTiebreakerGame(pickGamesOnSlate, sundayEt)
+        ?? pickNhlWeeklyTiebreakerGame(nhlTbSlate);
+    }
     if (tiebreakerGame) {
       leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
       if (!pool.sandboxMode) {
@@ -3584,8 +3594,18 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
         const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
         tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
         tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
-        if (tiebreakerActualShotsOnGoal == null && storedTiebreaker?.actualShotsOnGoal != null) {
+        if (
+          tiebreakerActualShotsOnGoal == null
+          && storedTiebreaker?.actualShotsOnGoal != null
+        ) {
           tiebreakerActualShotsOnGoal = storedTiebreaker.actualShotsOnGoal;
+        } else if (
+          tiebreakerActualShotsOnGoal == null
+          && storedTiebreaker?.gameId
+          && storedTiebreaker.gameId !== tiebreakerGame.id
+        ) {
+          const storedStats = await fetchNhlTiebreakerStats(storedTiebreaker.gameId);
+          tiebreakerActualShotsOnGoal = storedStats.shotsOnGoal;
         }
         if (!pool.sandboxMode && stats.shotsOnGoal != null) {
           await upsertNhlPickemWeekTiebreakerActual(
@@ -3651,7 +3671,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
         },
       };
     }
-  } else if (isNhl && isWeekly && espnGames.length > 0) {
+  } else if (isNhl && isWeekly && !isNhlPickemWeeklyLb && espnGames.length > 0) {
     const tiebreakerGame = espnGames[espnGames.length - 1]!;
     leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
     if (!pool.sandboxMode) {
