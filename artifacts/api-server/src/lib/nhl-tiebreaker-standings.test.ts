@@ -4,6 +4,7 @@ import {
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
   pickNhlWeeklyTiebreakerGame,
+  resolveNhlPickemTiebreakerSlate,
   revealTiebreakerGuessForStandings,
 } from "./nhl-tiebreaker-standings";
 
@@ -26,6 +27,29 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     const nbaAts = { sport: "nba", poolType: "nba_ats", pickFrequency: "weekly" };
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, false), false);
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, true), true);
+  });
+
+  it("resolveNhlPickemTiebreakerSlate prefers games referenced by picks", async () => {
+    const wrongWeek = [
+      { id: "future", date: "2025-12-14T00:00Z", seasonType: 2 },
+    ] as const;
+    const weekPick = { gameId: "week8-tb", gameDate: "2025-11-29" };
+    const slate = await resolveNhlPickemTiebreakerSlate(
+      [...wrongWeek],
+      [weekPick],
+      2,
+      async () => [
+        {
+          id: "week8-tb",
+          date: "2025-11-30T23:00Z",
+          seasonType: 2,
+          awayTeam: { abbreviation: "OTT" },
+          homeTeam: { abbreviation: "DAL" },
+        } as never,
+      ],
+    );
+    assert.equal(slate.length, 1);
+    assert.equal(slate[0]!.id, "week8-tb");
   });
 
   it("picks the latest Sunday game for NHL weekly tiebreaker", () => {

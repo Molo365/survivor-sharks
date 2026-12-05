@@ -1442,7 +1442,7 @@ function WeeklyLeaderboard({
     new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
   const tbCol = showTiebreakerColumn && tiebreakerColumnHeader;
-  const minWidth = Math.max(380, 150 + days.length * 40 + 80 + (tbCol ? 92 : 0));
+  const minWidth = Math.max(380, 168 + days.length * 44 + 80 + (tbCol ? 96 : 0));
   const tbActual = tiebreakerSport === "nba" ? tiebreakerActualPoints : tiebreakerActualShotsOnGoal;
   const tbGuess = (entry: PickEmLeaderboardEntry) =>
     tiebreakerSport === "nba" ? entry.tiebreakerPointsGuess : entry.tiebreakerShotsOnGoalGuess;
@@ -1616,12 +1616,20 @@ function WeeklyLeaderboard({
       <div className="hidden md:block rounded-xl border border-border/40 overflow-hidden">
         <div className="overflow-x-auto">
           <table
-            className="w-full text-sm border-separate border-spacing-0"
+            className="w-full text-sm border-separate border-spacing-0 table-fixed"
             style={{ minWidth: `${minWidth}px` }}
           >
+            <colgroup>
+              <col className="w-[10.5rem]" />
+              {days.map((date) => (
+                <col key={date} className="w-11" />
+              ))}
+              <col className="w-[4.5rem]" />
+              {tbCol && tiebreakerColumnHeader ? <col className="w-24" /> : null}
+            </colgroup>
             <thead>
               <tr className="bg-muted/[0.05]">
-                <th className="sticky left-0 z-20 bg-card px-3 py-2 border-b border-border/30 border-r border-border/20 text-left font-bebas text-xs tracking-wider text-muted-foreground/40 min-w-[140px]">
+                <th className="sticky left-0 z-20 bg-card px-2 py-2 border-b border-border/30 border-r border-border/20 text-left font-bebas text-xs tracking-wider text-muted-foreground/40 w-[10.5rem] max-w-[10.5rem]">
                   Player
                 </th>
                 {days.map((date) => (
@@ -1669,17 +1677,17 @@ function WeeklyLeaderboard({
                     <tr className={cn("border-b border-border/10", isPanelOpen && "border-b-0")}>
                       {/* Sticky player cell */}
                       <td className={cn(
-                        "sticky left-0 z-20 px-3 py-2.5 border-r border-border/20 min-w-[140px]",
+                        "sticky left-0 z-20 px-2 py-2.5 border-r border-border/20 w-[10.5rem] max-w-[10.5rem]",
                         isMe ? "bg-[hsl(215,50%,7%)]" : "bg-card",
                       )}>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span className={cn(
                             "font-bebas text-base w-5 shrink-0 text-center",
                             entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-zinc-300" : entry.rank === 3 ? "text-amber-600" : "text-muted-foreground/40",
                           )}>
                             {entry.rank}
                           </span>
-                          <span className={cn("font-medium text-sm truncate", isMe ? "text-primary" : "text-foreground")}>
+                          <span className={cn("font-medium text-sm truncate min-w-0 flex-1", isMe ? "text-primary" : "text-foreground")}>
                             <PickStatusIndicator status={pickStatusByUserId.get(entry.userId)} className="mr-1.5 align-middle" />
                             <MemberNameButton
                               userId={entry.userId}

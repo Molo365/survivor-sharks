@@ -1,4 +1,36 @@
-import { formatDateEtDash } from "./espn";
+import { formatDateEtDash, type EspnGame } from "./espn";
+
+/**
+ * Prefer games that appear in this week's picks so tiebreaker actuals cannot
+ * drift to a different pool week when the ESPN slate fetch is stale.
+ */
+export async function resolveNhlPickemTiebreakerSlate(
+  espnGames: EspnGame[],
+  picks: { gameId: string; gameDate: string }[],
+  seasonType: number,
+  fetchDate: (espnYyyymmdd: string) => Promise<EspnGame[]>,
+): Promise<EspnGame[]> {
+  if (picks.length === 0) return espnGames;
+  const pickIds = new Set(picks.map((p) => p.gameId));
+  let slate = espnGames.filter((g) => pickIds.has(g.id));
+  const missingPick = [...pickIds].some((id) => !slate.some((g) => g.id === id));
+  if (missingPick) {
+    const seen = new Set<string>();
+    const loaded: EspnGame[] = [];
+    const dates = [...new Set(picks.map((p) => p.gameDate))].sort();
+    for (const gameDate of dates) {
+      const dayGames = await fetchDate(gameDate.replace(/-/g, ""));
+      for (const g of dayGames) {
+        if (g.seasonType !== seasonType || seen.has(g.id)) continue;
+        seen.add(g.id);
+        loaded.push(g);
+      }
+    }
+    const fromLoaded = loaded.filter((g) => pickIds.has(g.id));
+    slate = fromLoaded.length > 0 ? fromLoaded : loaded.length > 0 ? loaded : slate;
+  }
+  return slate.length > 0 ? slate : espnGames;
+}
 
 /**
  * Tiebreaker reference game for NHL weekly pick-em: latest kickoff on the
