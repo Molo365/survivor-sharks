@@ -1,19 +1,25 @@
 import { formatDateEtDash } from "./espn";
 
-/** Last Sunday game of the NHL pick-em weekend (or last game overall if none on Sunday). */
+/**
+ * Tiebreaker reference game for NHL weekly pick-em: latest kickoff on the
+ * weekend's last slate day (Sunday ET date from week bounds), else latest on
+ * the full Sat–Sun slate — same rule as prev-week-results.
+ */
 export function pickNhlWeeklyTiebreakerGame<T extends { date: string }>(
   games: T[],
-  sundayEt: string,
+  weekendEndEt?: string,
 ): T | null {
   if (games.length === 0) return null;
   const sorted = [...games].sort(
     (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
   );
-  const sundayGames = sorted.filter(
-    (g) => formatDateEtDash(new Date(g.date)) === sundayEt,
-  );
-  const pool = sundayGames.length > 0 ? sundayGames : sorted;
-  return pool[pool.length - 1] ?? null;
+  if (weekendEndEt) {
+    const onEndDay = sorted.filter(
+      (g) => formatDateEtDash(new Date(g.date)) === weekendEndEt,
+    );
+    if (onEndDay.length > 0) return onEndDay[onEndDay.length - 1]!;
+  }
+  return sorted[sorted.length - 1] ?? null;
 }
 
 export function isNhlWeeklyPickemPool(pool: {
