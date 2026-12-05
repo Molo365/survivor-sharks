@@ -92,6 +92,7 @@ import {
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
   isNhlWeeklyPickemPool,
+  pickNhlWeeklyTiebreakerGame,
   revealTiebreakerGuessForStandings,
 } from "../lib/nhl-tiebreaker-standings";
 import {
@@ -3470,12 +3471,41 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     }
   }
 
-  // NHL actuals: last game on the leaderboard slate (same week as picks / periodStart).
+  // NHL actuals: last Sunday game on the leaderboard slate (same week as picks / periodStart).
   let tiebreakerActualShotsOnGoal: number | null = null;
   let tiebreakerActualPenaltyMinutes: number | null = null;
   let leaderboardTiebreakerColumnHeader: string | undefined;
   let leaderboardTiebreakerMatchup: TiebreakerMatchupPayload | undefined;
-  if (isNhl && isWeekly && espnGames.length > 0) {
+  const nhlLbSundayEt =
+    effectiveLbWeekBounds?.weekEnd
+    ?? nhlPickemWeekBounds?.weekEnd
+    ?? weekBounds?.weekEnd
+    ?? null;
+  if (isNhlPickemWeeklyLb && espnGames.length > 0 && nhlLbSundayEt) {
+    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(espnGames, nhlLbSundayEt);
+    if (tiebreakerGame) {
+      leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
+      if (!pool.sandboxMode) {
+        tiebreakerGameStarted = hasGameStarted(tiebreakerGame.date);
+      }
+      const periodClosed = nhlLbSundayEt < todayEt;
+      const shouldLoadActuals = pool.sandboxMode
+        ? lbSandboxScoreMap.has(tiebreakerGame.id)
+        : tiebreakerGame.isCompleted
+          || tiebreakerGame.status === "final"
+          || periodClosed;
+      if (shouldLoadActuals) {
+        const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
+        tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
+        tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
+      }
+      leaderboardTiebreakerColumnHeader = formatNhlSogTiebreakerColumnHeader(
+        tiebreakerGame.awayTeam.abbreviation,
+        tiebreakerGame.homeTeam.abbreviation,
+        tiebreakerActualShotsOnGoal,
+      );
+    }
+  } else if (isNhl && isWeekly && espnGames.length > 0) {
     const tiebreakerGame = espnGames[espnGames.length - 1]!;
     leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
     if (!pool.sandboxMode) {

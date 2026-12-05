@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
+  pickNhlWeeklyTiebreakerGame,
   revealTiebreakerGuessForStandings,
 } from "./nhl-tiebreaker-standings";
 
@@ -25,6 +26,16 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     const nbaAts = { sport: "nba", poolType: "nba_ats", pickFrequency: "weekly" };
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, false), false);
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, true), true);
+  });
+
+  it("picks the latest Sunday game for NHL weekly tiebreaker", () => {
+    const games = [
+      { date: "2025-11-29T19:00Z", id: "early-sun" },
+      { date: "2025-11-29T22:00Z", id: "late-sun" },
+      { date: "2025-11-28T22:00Z", id: "sat" },
+    ];
+    const tb = pickNhlWeeklyTiebreakerGame(games, "2025-11-29");
+    assert.equal(tb?.id, "late-sun");
   });
 
   it("formats the standings column header with actual or TBD", () => {
