@@ -413,17 +413,12 @@ router.get("/slate", requireAuth, async (req, res) => {
     const [ny, nm, nd] = sunDate.split("-").map(Number);
     const fmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
     const weekLabel = `${fmt.format(new Date(Date.UTC(fy, fm - 1, fd)))} – ${fmt.format(new Date(Date.UTC(ny, nm - 1, nd)))}`;
-    const nowMsSlate = Date.now();
-    const openWithLines = games.filter((g) => {
-      const started = g.status === "in_progress" || g.status === "final" || nowMsSlate >= new Date(g.date).getTime();
-      if (started) return false;
-      return isMultiplier ? moneylines?.has(g.id) : true;
-    });
     const poolLockAt = isSandbox || isMultiplier
       ? null
       : nbaSaturdaySixPmLockInstant(games.map((g) => g.date), satDate);
+    // Multiplier: each game locks at tip-off; "no lined games open right now" is not a weekend lock.
     const deadlinePassed = isMultiplier
-      ? !isSandbox && openWithLines.length === 0
+      ? false
       : poolLockAt ? Date.now() >= poolLockAt.getTime() : false;
     res.json({
       sport: "nba",
