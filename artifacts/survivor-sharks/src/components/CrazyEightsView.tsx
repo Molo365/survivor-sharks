@@ -1407,20 +1407,16 @@ export function CrazyEightsView({
     );
   }
 
-  if (MAX_PICKS === 0) {
-    const waitingLines = isMultiplier && games.length > 0;
+  // Multiplier: always show the weekend slate (games without lines say "Waiting for ESPN money line").
+  if (MAX_PICKS === 0 && !(isMultiplier && games.length > 0)) {
     return (
       <div className="space-y-6">
         {weekendRecap}
         <div className="text-center py-16 text-muted-foreground">
           <Lock className="w-10 h-10 mx-auto mb-3 opacity-40" />
-          <p className="font-bebas text-2xl tracking-wide mb-1">
-            {waitingLines ? "Lines Not Ready" : "No Games Available"}
-          </p>
+          <p className="font-bebas text-2xl tracking-wide mb-1">No Games Available</p>
           <p className="text-sm">
-            {waitingLines
-              ? `ESPN money lines are required before picks open. ${linesReadyCount} game${linesReadyCount === 1 ? "" : "s"} ready so far — check back soon (usually by Tuesday). When lines appear you can lock picks in batches; each game locks at tip-off. We email you when more lines post. Incomplete-card reminders go out ~24 hours and ~3 hours before Saturday 6 PM ET (reminder cutoff for a full 8-game card, not per-game lock).`
-              : "All games for this period have already started."}
+            All games for this period have already started.
           </p>
         </div>
       </div>
