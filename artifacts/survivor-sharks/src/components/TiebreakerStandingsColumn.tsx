@@ -67,10 +67,12 @@ export function TiebreakerStandingsColumnHeader({
         ? parsed.actualLabel
         : null;
 
+  const actualDisplay = actualLabel ?? "TBD";
+
   return (
     <div
       className={cn(
-        "text-right leading-tight text-yellow-400/90 pl-1.5 sm:pl-2 border-l border-yellow-500/20 max-w-[4.5rem] sm:max-w-[5rem]",
+        "text-right leading-tight text-yellow-400/90 pl-1.5 sm:pl-2 border-l border-yellow-500/20 min-w-[6.75rem] sm:min-w-[7.25rem]",
         className,
       )}
     >
@@ -78,16 +80,25 @@ export function TiebreakerStandingsColumnHeader({
       <span className="block text-[8px] sm:text-[9px] font-medium normal-case text-yellow-400/80 leading-snug">
         {tiebreakerStatLabel(sport)}
       </span>
-      {pair && (
-        <p className="mt-0.5 text-[9px] sm:text-[10px] font-semibold tracking-wide tabular-nums">
-          <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.away}</span>
-          <span className="text-yellow-400/45 mx-0.5">/</span>
-          <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.home}</span>
-        </p>
-      )}
-      <p className="text-[8px] sm:text-[9px] font-normal text-yellow-300/75 tabular-nums mt-0.5">
-        Actual {actualLabel ?? "TBD"}
-      </p>
+      <div className="mt-1 flex items-center justify-end gap-1.5">
+        {pair && (
+          <p className="text-[9px] sm:text-[10px] font-semibold tracking-wide tabular-nums text-right leading-snug">
+            <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.away}</span>
+            <span className="text-yellow-400/45 mx-0.5">/</span>
+            <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.home}</span>
+          </p>
+        )}
+        <span
+          className={cn(
+            "shrink-0 inline-flex items-center justify-center min-w-[2.25rem] h-7 px-1.5 rounded",
+            "border border-yellow-500/50 bg-yellow-500/[0.06] font-bebas tabular-nums leading-none text-yellow-400",
+            actualDisplay === "TBD" ? "text-xs tracking-wide" : "text-lg",
+          )}
+          title="Official combined actual"
+        >
+          {actualDisplay}
+        </span>
+      </div>
     </div>
   );
 }
@@ -100,7 +111,7 @@ export function TiebreakerStandingsColumnGuess({
   className?: string;
 }) {
   return (
-    <div className={cn("text-right tabular-nums pl-1.5 sm:pl-2 border-l border-yellow-500/20", className)}>
+    <div className={cn("text-right tabular-nums pl-1.5 sm:pl-2 border-l border-yellow-500/20 min-w-[2.25rem]", className)}>
       <span className="font-bebas text-lg sm:text-xl leading-none text-yellow-400">
         {guess ?? "—"}
       </span>
