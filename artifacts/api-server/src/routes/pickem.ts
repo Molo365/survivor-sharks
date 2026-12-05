@@ -93,6 +93,7 @@ import {
   formatNhlSogTiebreakerColumnHeader,
   isNhlWeeklyPickemPool,
   pickNhlWeeklyTiebreakerGame,
+  resolveNhlPickemTiebreakerSlate,
   revealTiebreakerGuessForStandings,
 } from "../lib/nhl-tiebreaker-standings";
 import {
@@ -3485,7 +3486,14 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     ?? weekBounds?.weekEnd
     ?? null;
   if (isNhlPickemWeeklyLb && espnGames.length > 0) {
-    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(espnGames, nhlLbSundayEt ?? undefined);
+    const nhlTbSeasonType = pool.isPreseason ? 1 : 2;
+    const nhlTbSlate = await resolveNhlPickemTiebreakerSlate(
+      espnGames,
+      allPicks.map((p) => ({ gameId: p.gameId, gameDate: p.gameDate })),
+      nhlTbSeasonType,
+      (d) => fetchGamesForDate("nhl", d, nhlTbSeasonType),
+    );
+    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, nhlLbSundayEt ?? undefined);
     if (tiebreakerGame) {
       leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
       if (!pool.sandboxMode) {
