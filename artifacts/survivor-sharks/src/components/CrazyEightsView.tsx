@@ -507,7 +507,11 @@ function LockedPicksView({
             {isNhl ? "Your Hit the Ice! Picks" : isMultiplier ? "Your Fast Break Multiplier Picks" : isNba ? "Your Fast Break Picks" : "Your High Heat Picks"}
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {isNhl || isNba ? "Weekend picks are submitted and locked." : "Today's picks are submitted and locked."}
+            {isMultiplier
+              ? "Your multiplier card is full — each pick stays locked at the odds from submit."
+              : isNhl || isNba
+                ? "Weekend picks are submitted and locked."
+                : "Today's picks are submitted and locked."}
           </p>
         </div>
         <span className="flex items-center gap-1 text-xs text-purple-400 font-semibold bg-purple-500/10 border border-purple-500/20 px-2 py-1 rounded-full">
@@ -1019,9 +1023,8 @@ export function CrazyEightsView({
   }, [isMultiplier, slateData?.linesReadyCount, games]);
 
   const hasFullMultiplierCard = isMultiplier && existingPicks.length >= multiplierCardCap;
-  /** Show submitted picks when the card is full or there is nothing left to add (e.g. weekend underway). */
-  const showLockedOnlyView =
-    hasPicks && (!isMultiplier || hasFullMultiplierCard || MAX_PICKS === 0);
+  /** Non-multiplier: one submit locks the card. Multiplier: partial cards stay on the picker until 8/8. */
+  const showLockedOnlyView = hasPicks && (!isMultiplier || hasFullMultiplierCard);
 
   const earliestSelectedStart = useMemo(() => {
     const selected = games.filter((g) => selectedIds.includes(g.id));
@@ -1032,7 +1035,7 @@ export function CrazyEightsView({
 
   const isLocked = !sandboxMode && (
     isMultiplier
-      ? slateData?.deadlinePassed === true
+      ? false
       : slateData?.deadlinePassed === true || Date.now() >= earliestSelectedStart
   );
 
