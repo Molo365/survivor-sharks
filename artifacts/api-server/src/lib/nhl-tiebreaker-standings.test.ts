@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  deriveNhlPickemWeekendDaysFromPicks,
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
+  lastSundayEtFromWeekendDays,
   pickNhlWeeklyTiebreakerGame,
   resolveNhlPickemTiebreakerSlate,
   revealTiebreakerGuessForStandings,
@@ -27,6 +29,16 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     const nbaAts = { sport: "nba", poolType: "nba_ats", pickFrequency: "weekly" };
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, false), false);
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, true), true);
+  });
+
+  it("derives weekend days from picks when pool anchor weekend mismatches", () => {
+    const anchor = ["2025-12-20", "2025-12-21"];
+    const picks = [{ gameDate: "2025-11-23" }, { gameDate: "2025-11-24" }];
+    const days = deriveNhlPickemWeekendDaysFromPicks(picks, anchor);
+    assert.ok(days.includes("2025-11-23"));
+    assert.ok(days.includes("2025-11-24"));
+    const pickDays = ["2025-11-23", "2025-11-24"];
+    assert.equal(lastSundayEtFromWeekendDays(pickDays), "2025-11-23");
   });
 
   it("resolveNhlPickemTiebreakerSlate unions pick dates when pool anchor weekend mismatches", async () => {

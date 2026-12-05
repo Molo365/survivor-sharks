@@ -1,5 +1,23 @@
 import { formatCalendarDateEt, formatDateEtDash, type EspnGame } from "./espn";
 
+/** Pick dates win when pool week anchors drift from stored pick `gameDate`s. */
+export function deriveNhlPickemWeekendDaysFromPicks(
+  picks: { gameDate: string }[],
+  anchorDays: string[],
+): string[] {
+  if (picks.length === 0) return anchorDays;
+  const fromPicks = [...new Set(picks.map((p) => p.gameDate))].sort();
+  return [...new Set([...anchorDays, ...fromPicks])].sort();
+}
+
+export function lastSundayEtFromWeekendDays(days: string[]): string | undefined {
+  const sundays = days.filter((d) => {
+    const [y, m, day] = d.split("-").map(Number);
+    return new Date(Date.UTC(y!, m! - 1, day!)).getUTCDay() === 0;
+  });
+  return sundays.at(-1) ?? days.at(-1);
+}
+
 /**
  * Load the full NHL pick-em weekend (Saturday + Sunday ET) for tiebreaker actuals.
  * Validates against pick gameIds/dates; re-fetches canonical weekend days when the
