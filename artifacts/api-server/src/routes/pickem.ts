@@ -3064,6 +3064,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
   }
 
   let nhlPickemWeekBounds: { weekStart: string; weekEnd: string } | null = null;
+  let nhlWeekendDaysEt: string[] | null = null;
   let nhlLeaderboardWeek: number | null = null;
   let nhlViewingPastLeaderboardPeriod = false;
   if (isNhlPickemWeeklyLb) {
@@ -3082,6 +3083,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     }
     if (resolved) {
       nhlPickemWeekBounds = { weekStart: resolved.weekStart, weekEnd: resolved.weekEnd };
+      nhlWeekendDaysEt = resolved.dates;
       nhlLeaderboardWeek = resolved.weekNumber;
       nhlViewingPastLeaderboardPeriod = resolved.viewingPastPeriod;
     }
@@ -3485,12 +3487,18 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     ?? nhlPickemWeekBounds?.weekEnd
     ?? weekBounds?.weekEnd
     ?? null;
-  if (isNhlPickemWeeklyLb && espnGames.length > 0) {
+  if (isNhlPickemWeeklyLb && (espnGames.length > 0 || allPicks.length > 0)) {
     const nhlTbSeasonType = pool.isPreseason ? 1 : 2;
+    const tiebreakerWeekendDays = nhlWeekendDaysEt ?? getNhlWeekBounds(
+      pool.sandboxMode ? NHL_SANDBOX_ANCHOR : pool.createdAt,
+      nhlLbWeekNumber,
+      pool.sandboxMode ? null : pool.initialPeriodStart,
+    ).days;
     const nhlTbSlate = await resolveNhlPickemTiebreakerSlate(
       espnGames,
       allPicks.map((p) => ({ gameId: p.gameId, gameDate: p.gameDate })),
       nhlTbSeasonType,
+      tiebreakerWeekendDays,
       (d) => fetchGamesForDate("nhl", d, nhlTbSeasonType),
     );
     const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, nhlLbSundayEt ?? undefined);
