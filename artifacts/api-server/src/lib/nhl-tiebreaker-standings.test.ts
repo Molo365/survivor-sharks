@@ -29,27 +29,38 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, true), true);
   });
 
-  it("resolveNhlPickemTiebreakerSlate prefers games referenced by picks", async () => {
+  it("resolveNhlPickemTiebreakerSlate reloads the full weekend when the slate fetch is stale", async () => {
     const wrongWeek = [
       { id: "future", date: "2025-12-14T00:00Z", seasonType: 2 },
     ] as const;
-    const weekPick = { gameId: "week8-tb", gameDate: "2025-11-29" };
+    const weekPick = { gameId: "week8-pick", gameDate: "2025-11-23" };
+    const weekendDays = ["2025-11-23", "2025-11-24"];
     const slate = await resolveNhlPickemTiebreakerSlate(
       [...wrongWeek],
       [weekPick],
       2,
+      weekendDays,
       async () => [
         {
-          id: "week8-tb",
-          date: "2025-11-30T23:00Z",
+          id: "week8-pick",
+          date: "2025-11-23T18:00Z",
           seasonType: 2,
-          awayTeam: { abbreviation: "OTT" },
-          homeTeam: { abbreviation: "DAL" },
+          awayTeam: { abbreviation: "BUF" },
+          homeTeam: { abbreviation: "TOR" },
+        } as never,
+        {
+          id: "week8-tb",
+          date: "2025-11-24T02:00Z",
+          seasonType: 2,
+          awayTeam: { abbreviation: "CGY" },
+          homeTeam: { abbreviation: "VAN" },
         } as never,
       ],
     );
-    assert.equal(slate.length, 1);
-    assert.equal(slate[0]!.id, "week8-tb");
+    assert.equal(slate.length, 2);
+    assert.ok(slate.some((g) => g.id === "week8-tb"));
+    const tb = pickNhlWeeklyTiebreakerGame(slate);
+    assert.equal(tb?.id, "week8-tb");
   });
 
   it("picks the latest Sunday game for NHL weekly tiebreaker", () => {
