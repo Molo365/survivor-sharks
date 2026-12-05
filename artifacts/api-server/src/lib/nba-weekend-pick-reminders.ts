@@ -102,7 +102,7 @@ function firstTipEtYmd(kickoff: Date): string {
   }).format(kickoff);
 }
 
-/** NBA ATS + Fast Break Multiplier: 24h / final reminders before Saturday 6 PM ET lock. */
+/** NBA ATS + Fast Break Multiplier: 24h + early-final reminders before Saturday 6 PM ET lock. */
 export function buildNbaWeekendSaturdayLockPickReminderResolution(
   pool: typeof poolsTable.$inferSelect,
   games: EspnGame[],
@@ -183,4 +183,28 @@ export async function resolveNbaAtsReminderDeadline(
     gameIds,
     confidenceRequired: false,
   });
+}
+
+/** Secondary track for NBA ATS + Multiplier: 3–5h before the Fri–Sun slate's first tip. */
+export async function resolveNbaWeekendFirstKickoffReminderResolution(
+  pool: typeof poolsTable.$inferSelect,
+): Promise<{
+  deadline: Date;
+  periodKey: string;
+  period: CrazyEightsPickemPeriod;
+  weekendFirstKickoff: Date;
+} | null> {
+  if (!isNbaWeekendOfficePool(pool) || (!isNbaAtsPool(pool) && !isFastBreakMultiplierPool(pool))) {
+    return null;
+  }
+
+  const { games, weekStart, weekEnd } = await fetchNbaWeekendSlateGames(pool);
+  if (games.length === 0) return null;
+
+  const gameIds = new Set(games.map((g) => g.id));
+  const period: CrazyEightsPickemPeriod = isFastBreakMultiplierPool(pool)
+    ? { kind: "week", games, gameIds, confidenceRequired: true }
+    : { kind: "week", games, gameIds, confidenceRequired: false };
+
+  return buildWeekendFirstKickoffPickReminderResolution(pool, games, weekStart, weekEnd, period);
 }

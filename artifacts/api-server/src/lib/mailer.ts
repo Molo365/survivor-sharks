@@ -326,11 +326,14 @@ export async function sendPicksConfirmationEmail(input: PicksConfirmationEmailIn
   throw new Error("No email provider configured for pick confirmations");
 }
 
+export type NbaWeekendReminderAnchor = "first_tip" | "saturday_lock";
+
 export type PickReminderEmailContext =
   | {
       kind: "nba_multiplier_partial";
       lockedCount: number;
       cardCap: number;
+      weekendAnchor?: NbaWeekendReminderAnchor;
     };
 
 export async function sendPickReminderEmail(
@@ -339,6 +342,7 @@ export async function sendPickReminderEmail(
   picksUrl: string,
   stage: "24h" | "final",
   context?: PickReminderEmailContext,
+  nbaWeekendAnchor?: NbaWeekendReminderAnchor,
 ): Promise<string | null> {
   const transport = createTransport();
   const urgent = stage === "final";
@@ -346,27 +350,46 @@ export async function sendPickReminderEmail(
   const safeUrl = escapeHtml(picksUrl);
   const multiplierPartial =
     context?.kind === "nba_multiplier_partial" && context.lockedCount > 0 && context.lockedCount < context.cardCap;
+  const weekendAnchor = multiplierPartial
+    ? context.weekendAnchor
+    : nbaWeekendAnchor;
 
   const subject = multiplierPartial
-    ? urgent
-      ? `Final reminder: finish your ${context.lockedCount}/${context.cardCap} Fast Break Multiplier card`
-      : `Fast Break Multiplier: ${context.lockedCount} of ${context.cardCap} picks locked — finish your card`
-    : urgent
-      ? `Final reminder: make your picks for ${poolName}`
-      : `Don't forget your picks for ${poolName}`;
+    ? weekendAnchor === "first_tip"
+      ? `Fast Break Multiplier: ${context.lockedCount}/${context.cardCap} locked — weekend games tip soon`
+      : urgent
+        ? `Final reminder: finish your ${context.lockedCount}/${context.cardCap} Fast Break Multiplier card`
+        : `Fast Break Multiplier: ${context.lockedCount} of ${context.cardCap} picks locked — finish your card`
+    : weekendAnchor === "first_tip"
+      ? `Weekend picks: early games tip soon — ${poolName}`
+      : urgent
+        ? `Final reminder: make your picks for ${poolName}`
+        : `Don't forget your picks for ${poolName}`;
 
   const bodyLead = multiplierPartial
-    ? urgent
-      ? "<strong>Saturday 6 PM ET is coming up.</strong> You still have room on your multiplier card before the incomplete-pick deadline."
-      : "You have locked picks on your multiplier card, but you are not at the 8-game cap yet."
-    : urgent
-      ? "<strong>Your pick deadline is coming up soon.</strong>"
-      : "Your next pick window closes within 24 hours.";
+    ? weekendAnchor === "first_tip"
+      ? "<strong>Weekend games lock at tip-off.</strong> You still have open slots on your multiplier card before the slate gets going."
+      : urgent
+        ? "<strong>Saturday day games are coming up.</strong> Finish open slots on your multiplier card before those tips — the pool still locks Saturday at 6 PM ET."
+        : "You have locked picks on your multiplier card, but you are not at the 8-game cap yet."
+    : weekendAnchor === "first_tip"
+      ? "<strong>Weekend games lock at tip-off.</strong> Don't wait for Saturday evening if you still need picks."
+      : urgent
+        ? "<strong>Your pick deadline is coming up soon.</strong>"
+        : "Your next pick window closes within 24 hours.";
+
+  const multiplierFootnote = weekendAnchor === "first_tip"
+    ? "You also get card reminders ~24 hours and ~5–6 hours before <strong>Saturday 6 PM ET</strong> if you are still under the 8-pick cap."
+    : "Individual games lock at tip-off; the pool locks Saturday at <strong>6 PM ET</strong>. We also email ~3–5 hours before the weekend's <strong>first tip</strong>.";
 
   const bodyDetail = multiplierPartial
     ? `<p>You have <strong>${context.lockedCount} of ${context.cardCap}</strong> weekend picks locked in <strong>${safePoolName}</strong>. Submit another batch on any lined game before tip-off — each submit locks permanently. ESPN may post more money lines as the week goes on.</p>
-       <p style="font-size:13px;color:#94a3b8">Incomplete-card reminders also go out ~24 hours and ~3 hours before <strong>Saturday 6 PM ET</strong> (that is the reminder cutoff for a full card, not when individual games lock).</p>`
-    : `<p>Make your picks for <strong>${safePoolName}</strong> before the deadline.</p>`;
+       <p style="font-size:13px;color:#94a3b8">${multiplierFootnote}</p>`
+    : weekendAnchor === "first_tip"
+      ? `<p>Make your picks for <strong>${safePoolName}</strong> before the earliest games start. You can still add or change picks on open games until <strong>Saturday 6 PM ET</strong> (and each game locks at its tip-off).</p>`
+      : weekendAnchor === "saturday_lock" && urgent
+        ? `<p>Make your picks for <strong>${safePoolName}</strong> before afternoon tips and before the pool locks <strong>Saturday at 6 PM ET</strong>. Games that already started cannot be picked.</p>`
+        : `<p>Make your picks for <strong>${safePoolName}</strong> before the deadline.</p>`;
 
   const html = `
     <div style="font-family:sans-serif;max-width:500px;margin:auto;background:#0a0e1a;color:#e2e8f0;padding:40px;border-radius:12px">

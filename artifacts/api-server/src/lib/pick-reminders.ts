@@ -6,7 +6,7 @@ import { sendPickReminderEmail } from "./mailer";
 import { countSubmittedPickemGames, resolveNflGameIds, resolveNflSelectableGames, resolvePickemPeriod, type PickemPeriod } from "../routes/pick-status";
 import { logger } from "./logger";
 export { canStartReminderPass, incompleteEligibleUserIds, isReminderEligiblePool, reminderDeliveryState, reminderPeriodKey, reminderStageForDeadline, reminderTimingFromGames, shouldClaimReminder } from "./pick-reminder-windows";
-import { canStartReminderPass, incompleteEligibleUserIds, isReminderEligiblePool, nextUnpickedGameReminderTiming, reminderDeliveryState, reminderPeriodKey, reminderStageForDeadline, reminderTimingFromGames } from "./pick-reminder-windows";
+import { canStartReminderPass, incompleteEligibleUserIds, isReminderEligiblePool, nextUnpickedGameReminderTiming, reminderDeliveryState, reminderPeriodKey, reminderStageForDeadline, reminderStageForNbaWeekendSaturdayLock, reminderTimingFromGames } from "./pick-reminder-windows";
 import { fetchNbaSurvivorGamesByWeek } from "./nba-survivor-slate";
 import { nbaAtsRequiredPickCount } from "./nba-ats-picks";
 import {
@@ -22,9 +22,10 @@ import { isNbaAtsPool } from "./nba-ats-period";
 import {
   nbaWeekendPickRemindersUnblocked,
   resolveNbaAtsReminderDeadline,
+  resolveNbaWeekendFirstKickoffReminderResolution,
 } from "./nba-weekend-pick-reminders";
 import { calendarSurvivorPickRemindersUnblocked } from "./calendar-survivor-platform-promotion";
-import { isNbaWeekendOfficePool } from "./nba-slate-reveal";
+import { isNbaWeekendOfficePool, usesNbaWeekendSaturdayOfficeLockReminders } from "./nba-slate-reveal";
 import { reminderStageBeforeFirstTip } from "./pick-reminder-windows";
 import {
   isDivisionPredictorPool,
@@ -105,7 +106,11 @@ export type ReminderEligibilityContext = {
 };
 
 function usesWeekendFirstKickoffReminderStage(pool: typeof poolsTable.$inferSelect): boolean {
-  if (isNbaWeekendOfficePool(pool)) return pool.poolType === "crazy_8s";
+  if (isNbaWeekendOfficePool(pool)) {
+    return pool.poolType === "crazy_8s"
+      || pool.poolType === "fast_break_multiplier"
+      || pool.poolType === "nba_ats";
+  }
   return isNhlWeekendOfficePool(pool) && pool.poolType === "crazy_8s";
 }
 
@@ -334,6 +339,9 @@ function reminderStageForResolvedPool(
   if (weekendFirstKickoff && usesWeekendFirstKickoffReminderStage(pool)) {
     return reminderStageBeforeFirstTip(now, weekendFirstKickoff);
   }
+  if (usesNbaWeekendSaturdayOfficeLockReminders(pool)) {
+    return reminderStageForNbaWeekendSaturdayLock(now, deadline);
+  }
   return reminderStageForDeadline(now, deadline);
 }
 
@@ -498,6 +506,19 @@ async function poolReminderResolutions(
 ): Promise<ReminderResolution[]> {
   const primary = await (resolver ?? resolveReminderDeadline)(pool);
   const resolutions = primary ? [primary] : [];
+  if (usesNbaWeekendSaturdayOfficeLockReminders(pool)) {
+    const firstTip = await resolveNbaWeekendFirstKickoffReminderResolution(pool);
+    if (firstTip) {
+      resolutions.push({
+        deadline: firstTip.deadline,
+        periodKey: firstTip.periodKey,
+        context: {
+          period: firstTip.period,
+          weekendFirstKickoff: firstTip.weekendFirstKickoff,
+        },
+      });
+    }
+  }
   if (isNflOfficeWeeklyReminderPool(pool)) {
     const sunday = await resolveNflSundayOfficeLockReminder(pool, now);
     if (sunday) resolutions.push(sunday);
@@ -554,11 +575,21 @@ async function runPickRemindersLocked(options: { now?: Date; sender?: typeof sen
             claimed++;
             try {
               const lockedCount = user.submittedGameIds.size;
+              const weekendAnchor = resolved.context.weekendFirstKickoff
+                ? "first_tip" as const
+                : usesNbaWeekendSaturdayOfficeLockReminders(pool)
+                  ? "saturday_lock" as const
+                  : undefined;
               const multiplierContext =
                 isFastBreakMultiplierPool(pool)
                 && lockedCount > 0
                 && lockedCount < MULTIPLIER_MAX_PICKS
-                  ? { kind: "nba_multiplier_partial" as const, lockedCount, cardCap: MULTIPLIER_MAX_PICKS }
+                  ? {
+                    kind: "nba_multiplier_partial" as const,
+                    lockedCount,
+                    cardCap: MULTIPLIER_MAX_PICKS,
+                    weekendAnchor,
+                  }
                   : undefined;
               const providerMessageId = await sender(
                 user.email,
@@ -566,6 +597,7 @@ async function runPickRemindersLocked(options: { now?: Date; sender?: typeof sen
                 `${appUrl}/pools/${pool.id}`,
                 stage,
                 multiplierContext,
+                weekendAnchor && !multiplierContext ? weekendAnchor : undefined,
               );
               await db.update(pickRemindersTable).set({ status: "sent", sentAt: now, providerMessageId }).where(eq(pickRemindersTable.id, claim.id));
               sent++;

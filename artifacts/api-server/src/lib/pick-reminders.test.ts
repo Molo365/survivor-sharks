@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canStartReminderPass, incompleteEligibleUserIds, isReminderEligiblePool, nextUnpickedGameReminderTiming, reminderDeliveryState, reminderPeriodKey, reminderStageForDeadline, reminderTimingFromGames, shouldClaimReminder } from "./pick-reminder-windows";
+import { canStartReminderPass, incompleteEligibleUserIds, isReminderEligiblePool, nextUnpickedGameReminderTiming, reminderDeliveryState, reminderPeriodKey, reminderStageForDeadline, reminderStageForNbaWeekendSaturdayLock, reminderTimingFromGames, shouldClaimReminder } from "./pick-reminder-windows";
+
+test("NBA weekend Saturday lock final window is ~5–6 hours before 6 PM ET", () => {
+  const now = new Date("2025-09-07T12:00:00Z");
+  const deadlineIn = (hours: number) => new Date(now.getTime() + hours * 60 * 60 * 1000);
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(now, deadlineIn(5.5)), "final");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(now, deadlineIn(5)), "final");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(now, deadlineIn(3)), null);
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(now, deadlineIn(7)), "24h");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(now, deadlineIn(24)), "24h");
+});
 
 test("reminder windows are mutually exclusive at their boundaries", () => {
   const now = new Date("2026-01-01T12:00:00Z");
