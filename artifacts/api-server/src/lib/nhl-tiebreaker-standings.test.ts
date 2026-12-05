@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   deriveNhlPickemWeekendDaysFromPicks,
+  expandNhlSatSunWeekendFromPickDates,
   formatNbaPointsTiebreakerColumnHeader,
   formatNhlSogTiebreakerColumnHeader,
   lastSundayEtFromWeekendDays,
@@ -37,8 +38,15 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     const days = deriveNhlPickemWeekendDaysFromPicks(picks, anchor);
     assert.ok(days.includes("2025-11-23"));
     assert.ok(days.includes("2025-11-24"));
+    assert.ok(!days.includes("2025-12-20"));
     const pickDays = ["2025-11-23", "2025-11-24"];
     assert.equal(lastSundayEtFromWeekendDays(pickDays), "2025-11-23");
+  });
+
+  it("expands Saturday picks to include Sunday for tiebreaker slate", () => {
+    const days = expandNhlSatSunWeekendFromPickDates(["2025-11-29"]);
+    assert.deepEqual(days, ["2025-11-29", "2025-11-30"]);
+    assert.equal(lastSundayEtFromWeekendDays(days), "2025-11-30");
   });
 
   it("resolveNhlPickemTiebreakerSlate unions pick dates when pool anchor weekend mismatches", async () => {
@@ -64,12 +72,12 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     assert.ok(slate.some((g) => g.id === "tb-game"));
   });
 
-  it("resolveNhlPickemTiebreakerSlate reloads the full weekend when the slate fetch is stale", async () => {
+  it("resolveNhlPickemTiebreakerSlate ignores stale anchor games when picks are on another weekend", async () => {
     const wrongWeek = [
       { id: "future", date: "2025-12-14T00:00Z", seasonType: 2 },
     ] as const;
     const weekPick = { gameId: "week8-pick", gameDate: "2025-11-23" };
-    const weekendDays = ["2025-11-23", "2025-11-24"];
+    const weekendDays = ["2025-12-20", "2025-12-21"];
     const slate = await resolveNhlPickemTiebreakerSlate(
       [...wrongWeek],
       [weekPick],
