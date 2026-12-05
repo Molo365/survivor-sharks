@@ -36,6 +36,8 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     ];
     const tb = pickNhlWeeklyTiebreakerGame(games, "2025-11-29");
     assert.equal(tb?.id, "late-sun");
+    const tbSlate = pickNhlWeeklyTiebreakerGame(games);
+    assert.equal(tbSlate?.id, "late-sun");
   });
 
   it("formats the standings column header with actual or TBD", () => {

@@ -36,7 +36,7 @@ export async function fetchNhlTiebreakerStats(eventId: string): Promise<NhlTiebr
 
     for (const team of teams) {
       for (const stat of team.statistics ?? []) {
-        if (stat.name === "shotsTotal") {
+        if (stat.name === "shotsTotal" || stat.name === "shots") {
           const v = parseInt(stat.displayValue, 10);
           if (!isNaN(v)) { totalShots += v; shotsFound++; }
         }

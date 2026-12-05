@@ -2676,7 +2676,8 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
   const isRecurringWeeklyPickEm =
     pickFrequency === "weekly" && isRecurring && (isWeekly || isMlsWeekly) && !isWc;
   const isNhlWeeklyRecurring = isNhlWeekly && isRecurring;
-  const isWeeklyPeriodHistory = isMlsWeekly || isNhlWeeklyRecurring;
+  /** NHL weekly pick-em uses period-scoped leaderboard for every completed week (not only recurring). */
+  const isWeeklyPeriodHistory = isMlsWeekly || isNhlWeekly;
   const weeklyPeriodLabel =
     sport === "championsleague"
       ? "Matchday"
