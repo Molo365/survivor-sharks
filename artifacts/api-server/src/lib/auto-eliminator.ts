@@ -4790,6 +4790,59 @@ export async function processPickEmResults(): Promise<{
         continue;
       }
 
+      const closingWeekPicks = await db
+        .select({
+          gameId: pickemPicksTable.gameId,
+          gameDate: pickemPicksTable.gameDate,
+        })
+        .from(pickemPicksTable)
+        .where(
+          and(
+            eq(pickemPicksTable.poolId, pool.id),
+            eq(pickemPicksTable.week, pool.currentWeek),
+          ),
+        );
+      const closingPickRows = closingWeekPicks.map((p) => ({
+        gameId: p.gameId,
+        gameDate: p.gameDate,
+      }));
+      const {
+        deriveNhlPickemWeekendDaysFromPicks,
+        lastSundayEtFromWeekendDays,
+        upsertNhlPickemWeekTiebreakerActual,
+      } = await import("./nhl-pickem-week-tiebreaker");
+      const {
+        pickNhlWeeklyTiebreakerGame,
+        resolveNhlPickemTiebreakerSlate,
+      } = await import("./nhl-tiebreaker-standings");
+      const pickWeekendDays = deriveNhlPickemWeekendDaysFromPicks(
+        closingPickRows,
+        nhlBounds.days,
+      );
+      const closingPickOnlyDays = [...new Set(closingPickRows.map((p) => p.gameDate))].sort();
+      const closingSundayEt = lastSundayEtFromWeekendDays(
+        closingPickOnlyDays.length > 0 ? closingPickOnlyDays : pickWeekendDays,
+      );
+      const closingSlate = await resolveNhlPickemTiebreakerSlate(
+        [],
+        closingPickRows,
+        nhlSeasonType,
+        pickWeekendDays,
+        (d) => fetchGamesForDate("nhl", d, nhlSeasonType),
+      );
+      const closingTbGame = pickNhlWeeklyTiebreakerGame(closingSlate, closingSundayEt);
+      if (closingTbGame?.isCompleted) {
+        const closingStats = await fetchNhlTiebreakerStats(closingTbGame.id);
+        if (closingStats.shotsOnGoal != null) {
+          await upsertNhlPickemWeekTiebreakerActual(
+            pool.id,
+            pool.currentWeek,
+            closingTbGame,
+            closingStats.shotsOnGoal,
+          );
+        }
+      }
+
       const advanced = await db
         .update(poolsTable)
         .set({ currentWeek: pool.currentWeek + 1 })
