@@ -16,6 +16,15 @@ export function reminderStageBeforeFirstTip(now: Date, firstKickoff: Date): "24h
   return null;
 }
 
+/** NBA ATS + Fast Break Multiplier: 24h before Saturday 6 PM lock; final ~5–6 hours before (not ~3h). */
+export function reminderStageForNbaWeekendSaturdayLock(now: Date, deadline: Date): "24h" | "final" | null {
+  const remaining = deadline.getTime() - now.getTime();
+  const schedulerSlack = 5 * MINUTE;
+  if (remaining > 6 * 60 * MINUTE && remaining <= 24 * 60 * MINUTE) return "24h";
+  if (remaining >= 5 * 60 * MINUTE && remaining <= 6 * 60 * MINUTE + schedulerSlack) return "final";
+  return null;
+}
+
 export function reminderPeriodKey(input: { daily?: boolean; date?: string; start?: string; end?: string; season?: number; week: number }): string {
   if (input.daily && input.date) return input.date;
   if (input.start && input.end) return `${input.start}/${input.end}`;

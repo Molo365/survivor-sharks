@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   reminderStageBeforeFirstTip,
   reminderStageForDeadline,
+  reminderStageForNbaWeekendSaturdayLock,
 } from "./pick-reminder-windows";
 import { getNbaAtsPicksOpenInstant } from "./nba-ats-period";
 
@@ -29,16 +30,20 @@ test("NHL Crazy 8s pick reminder fires 3–5 hours before first puck, not on Sat
   assert.equal(reminderStageForDeadline(afterFirstPuckStillBeforeLock, saturdaySevenPmLock), "24h");
 });
 
-test("NBA ATS and Fast Break Multiplier reminders use Saturday 6 PM lock (24h + final)", () => {
+test("NBA ATS and Fast Break Multiplier: Saturday lock 24h + early final, plus first-tip track", () => {
   const saturdayLock = new Date("2025-11-02T23:00:00.000Z");
   const twentyThreeHoursBefore = new Date(saturdayLock.getTime() - 23 * 60 * 60 * 1000);
+  const fiveHalfHoursBefore = new Date(saturdayLock.getTime() - 5.5 * 60 * 60 * 1000);
   const twoHalfHoursBefore = new Date(saturdayLock.getTime() - 2.5 * 60 * 60 * 1000);
-  const firstTip = new Date("2025-11-01T00:30:00.000Z");
+  const firstTip = new Date("2025-11-01T20:00:00.000Z"); // 3 PM ET Saturday
   const fourHoursBeforeTip = new Date(firstTip.getTime() - 4 * 60 * 60 * 1000);
 
-  assert.equal(reminderStageForDeadline(twentyThreeHoursBefore, saturdayLock), "24h");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(twentyThreeHoursBefore, saturdayLock), "24h");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(fiveHalfHoursBefore, saturdayLock), "final");
+  assert.equal(reminderStageForNbaWeekendSaturdayLock(twoHalfHoursBefore, saturdayLock), null);
   assert.equal(reminderStageForDeadline(twoHalfHoursBefore, saturdayLock), "final");
   assert.equal(reminderStageBeforeFirstTip(fourHoursBeforeTip, firstTip), "24h");
+  assert.equal(reminderStageBeforeFirstTip(twoHalfHoursBefore, firstTip), null);
 });
 
 test("NBA weekend pick sheet opens Tuesday 6 AM ET before the Friday slate", () => {

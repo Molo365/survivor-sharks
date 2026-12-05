@@ -11,6 +11,15 @@ export function isNbaWeekendOfficePool(pool: {
   return pool.poolType === "crazy_8s" || pool.poolType === "fast_break_multiplier";
 }
 
+/** Reminder deadlines anchor to Saturday 6 PM ET lock (card/reveal), not first tip-off. */
+export function usesNbaWeekendSaturdayOfficeLockReminders(pool: {
+  sport: string;
+  poolType: string;
+}): boolean {
+  return pool.sport === "nba"
+    && (pool.poolType === "nba_ats" || pool.poolType === "fast_break_multiplier");
+}
+
 export function nbaSaturdaySixPmLockInstant(
   gameStartIsos: string[],
   saturdayEtFallback?: string | null,
