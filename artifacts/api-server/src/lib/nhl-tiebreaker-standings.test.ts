@@ -29,6 +29,29 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     assert.equal(revealTiebreakerGuessForStandings(nbaAts, 218, true), true);
   });
 
+  it("resolveNhlPickemTiebreakerSlate unions pick dates when pool anchor weekend mismatches", async () => {
+    const weekendDays = ["2025-11-22", "2025-11-23"];
+    const picks = [{ gameId: "pick-a", gameDate: "2025-11-23" }];
+    const slate = await resolveNhlPickemTiebreakerSlate(
+      [],
+      picks,
+      2,
+      weekendDays,
+      async (d) => (d === "20251123"
+        ? [{
+          id: "pick-a",
+          date: "2025-11-23T22:00Z",
+          seasonType: 2,
+        } as never, {
+          id: "tb-game",
+          date: "2025-11-24T02:00Z",
+          seasonType: 2,
+        } as never]
+        : []),
+    );
+    assert.ok(slate.some((g) => g.id === "tb-game"));
+  });
+
   it("resolveNhlPickemTiebreakerSlate reloads the full weekend when the slate fetch is stale", async () => {
     const wrongWeek = [
       { id: "future", date: "2025-12-14T00:00Z", seasonType: 2 },
