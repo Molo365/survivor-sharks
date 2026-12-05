@@ -1443,7 +1443,15 @@ function WeeklyLeaderboard({
 
   const tbCol = showTiebreakerColumn && tiebreakerColumnHeader;
   const minWidth = Math.max(380, 168 + days.length * 44 + 80 + (tbCol ? 96 : 0));
-  const tbActual = tiebreakerSport === "nba" ? tiebreakerActualPoints : tiebreakerActualShotsOnGoal;
+  const tbActualRaw = tiebreakerSport === "nba" ? tiebreakerActualPoints : tiebreakerActualShotsOnGoal;
+  const tbActual = (() => {
+    if (tbActualRaw != null) return tbActualRaw;
+    if (!tiebreakerColumnHeader) return null;
+    const sogMatch = tiebreakerColumnHeader.match(/\bSOG\s*\((\d+)\)/i);
+    if (sogMatch) return Number(sogMatch[1]);
+    const ptsMatch = tiebreakerColumnHeader.match(/\bPTS\s*\((\d+)\)/i);
+    return ptsMatch ? Number(ptsMatch[1]) : null;
+  })();
   const tbGuess = (entry: PickEmLeaderboardEntry) =>
     tiebreakerSport === "nba" ? entry.tiebreakerPointsGuess : entry.tiebreakerShotsOnGoalGuess;
 

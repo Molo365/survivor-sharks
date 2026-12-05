@@ -3489,33 +3489,45 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     ?? null;
   if (isNhlPickemWeeklyLb && (espnGames.length > 0 || allPicks.length > 0)) {
     const nhlTbSeasonType = pool.isPreseason ? 1 : 2;
+    const nhlPeriodAnchor = pool.sandboxMode ? NHL_SANDBOX_ANCHOR : pool.createdAt;
     const tiebreakerWeekendDays = nhlWeekendDaysEt ?? getNhlWeekBounds(
-      pool.sandboxMode ? NHL_SANDBOX_ANCHOR : pool.createdAt,
+      nhlPeriodAnchor,
       nhlLbWeekNumber,
       pool.sandboxMode ? null : pool.initialPeriodStart,
     ).days;
+    const weekScopedNhlGames = await fetchNhlGamesByWeek(
+      nhlPeriodAnchor,
+      nhlLbWeekNumber,
+      nhlTbSeasonType,
+      pool.sandboxMode ? null : pool.initialPeriodStart,
+    );
+    const nhlTbPickRows = allPicks.map((p) => ({ gameId: p.gameId, gameDate: p.gameDate }));
     const nhlTbSlate = await resolveNhlPickemTiebreakerSlate(
-      espnGames,
-      allPicks.map((p) => ({ gameId: p.gameId, gameDate: p.gameDate })),
+      weekScopedNhlGames.length > 0 ? weekScopedNhlGames : espnGames,
+      nhlTbPickRows,
       nhlTbSeasonType,
       tiebreakerWeekendDays,
       (d) => fetchGamesForDate("nhl", d, nhlTbSeasonType),
     );
-    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, nhlLbSundayEt ?? undefined);
+    const sundayEt = tiebreakerWeekendDays.at(-1) ?? nhlLbSundayEt ?? undefined;
+    const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, sundayEt);
     if (tiebreakerGame) {
       leaderboardTiebreakerMatchup = toTiebreakerMatchupPayload(tiebreakerGame);
       if (!pool.sandboxMode) {
         tiebreakerGameStarted = hasGameStarted(tiebreakerGame.date);
       }
-      const periodClosed = nhlLbSundayEt != null && nhlLbSundayEt < todayEt;
-      const boxScoreReady = pool.sandboxMode
+      const weekendEnded = sundayEt != null && sundayEt < todayEt;
+      const historicalWeek =
+        nhlLeaderboardWeek != null && nhlLeaderboardWeek < pool.currentWeek;
+      const shouldLoadTiebreakerActuals = pool.sandboxMode
         ? lbSandboxScoreMap.has(tiebreakerGame.id)
-        : tiebreakerGame.isCompleted
-          || tiebreakerGame.status === "final"
-          || (tiebreakerGame.homeScore != null && tiebreakerGame.awayScore != null)
+        : historicalWeek
+          || weekendEnded
           || nhlViewingPastLeaderboardPeriod
-          || periodClosed;
-      if (boxScoreReady) {
+          || tiebreakerGame.isCompleted
+          || tiebreakerGame.status === "final"
+          || (tiebreakerGame.homeScore != null && tiebreakerGame.awayScore != null);
+      if (shouldLoadTiebreakerActuals) {
         const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
         tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
         tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;

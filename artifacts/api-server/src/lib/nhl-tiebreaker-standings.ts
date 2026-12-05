@@ -14,8 +14,13 @@ export async function resolveNhlPickemTiebreakerSlate(
   fetchDate: (espnYyyymmdd: string) => Promise<EspnGame[]>,
 ): Promise<EspnGame[]> {
   const pickIds = new Set(picks.map((p) => p.gameId));
+  const pickDates = [...new Set(picks.map((p) => p.gameDate))];
+  const effectiveWeekendDays =
+    picks.length > 0 && pickDates.some((d) => !weekendDaysEt.includes(d))
+      ? [...new Set([...weekendDaysEt, ...pickDates])].sort()
+      : weekendDaysEt;
   const onWeekendDay = (g: EspnGame) =>
-    weekendDaysEt.includes(formatCalendarDateEt(new Date(g.date)));
+    effectiveWeekendDays.includes(formatCalendarDateEt(new Date(g.date)));
 
   let slate = espnGames.filter(
     (g) => g.seasonType === seasonType && onWeekendDay(g),
@@ -23,12 +28,15 @@ export async function resolveNhlPickemTiebreakerSlate(
   const picksOnSlate =
     picks.length === 0
     || [...pickIds].every((id) => slate.some((g) => g.id === id));
+  const picksInWeekend =
+    picks.length === 0
+    || picks.every((p) => effectiveWeekendDays.includes(p.gameDate));
 
-  if (slate.length > 0 && picksOnSlate) return slate;
+  if (slate.length > 0 && picksOnSlate && picksInWeekend) return slate;
 
   const seen = new Set<string>();
   const loaded: EspnGame[] = [];
-  for (const gameDate of weekendDaysEt) {
+  for (const gameDate of effectiveWeekendDays) {
     const dayGames = await fetchDate(gameDate.replace(/-/g, ""));
     for (const g of dayGames) {
       if (g.seasonType !== seasonType || seen.has(g.id)) continue;
@@ -55,7 +63,8 @@ export function pickNhlWeeklyTiebreakerGame<T extends { date: string }>(
   );
   if (weekendEndEt) {
     const onEndDay = sorted.filter(
-      (g) => formatDateEtDash(new Date(g.date)) === weekendEndEt,
+      (g) => formatCalendarDateEt(new Date(g.date)) === weekendEndEt
+        || formatDateEtDash(new Date(g.date)) === weekendEndEt,
     );
     if (onEndDay.length > 0) return onEndDay[onEndDay.length - 1]!;
   }
