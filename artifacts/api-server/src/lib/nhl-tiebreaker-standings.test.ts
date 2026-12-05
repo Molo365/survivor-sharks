@@ -49,6 +49,13 @@ describe("NHL weekly tiebreaker standings visibility", () => {
     assert.equal(lastSundayEtFromWeekendDays(days), "2025-11-30");
   });
 
+  it("uses pick-only weekend when picks are not wholly on the anchor Sat/Sun", () => {
+    const anchor = ["2025-12-20", "2025-12-21"];
+    const picks = [{ gameDate: "2025-11-28" }, { gameDate: "2025-11-29" }];
+    const days = deriveNhlPickemWeekendDaysFromPicks(picks, anchor);
+    assert.deepEqual(days, ["2025-11-28", "2025-11-29"]);
+  });
+
   it("resolveNhlPickemTiebreakerSlate unions pick dates when pool anchor weekend mismatches", async () => {
     const weekendDays = ["2025-11-22", "2025-11-23"];
     const picks = [{ gameId: "pick-a", gameDate: "2025-11-23" }];
