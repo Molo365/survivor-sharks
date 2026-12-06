@@ -65,7 +65,7 @@ import { POOL_TABS_LIST_CLASS, POOL_TAB_TRIGGER_BASE, POOL_TAB_TRIGGER_LIVE } fr
 import { MemberNameButton } from "@/components/PoolMemberIdentity";
 import { invalidatePoolQueries } from "@/lib/queryUtils";
 import { pickEmNhlMobileTeamCode } from "@/lib/pickEmTeamLabel";
-import { getVisiblePickEmPick } from "@/lib/pickReveal";
+import { getVisiblePickEmPick, type PickRevealPoolContext } from "@/lib/pickReveal";
 import { PoolLivePlaceholder } from "@/components/PoolLivePlaceholder";
 import { PickEmLiveBoard } from "@/components/PickEmLiveBoard";
 import { CommissionerWeeklyPickEmPayouts } from "@/components/CommissionerWeeklyPickEmPayouts";
@@ -630,9 +630,20 @@ interface PicksGridProps {
   isWc?: boolean;
   phase?: string | null;
   showHomeAwayLabels?: boolean;
+  pickRevealPool?: PickRevealPoolContext;
 }
 
-function PicksGrid({ games, entries, currentUserId, week, isWc, phase, showHomeAwayLabels = false }: PicksGridProps) {
+function PicksGrid({
+  games,
+  entries,
+  currentUserId,
+  week,
+  isWc,
+  phase,
+  showHomeAwayLabels = false,
+  pickRevealPool,
+}: PicksGridProps) {
+  const slateGameStartTimes = games.map((game) => game.startTime).filter(Boolean) as string[];
   const title = isWc
     ? phase === "knockout_stage" ? "Knockout Stage Grid"
       : phase === "group_stage" ? "Group Stage Grid"
@@ -703,6 +714,9 @@ function PicksGrid({ games, entries, currentUserId, week, isWc, phase, showHomeA
                         entryUserId: entry.userId,
                         currentUserId,
                         gameStartTime: game.startTime,
+                        sandboxMode: pickRevealPool?.sandboxMode,
+                        pool: pickRevealPool,
+                        slateGameStartTimes,
                       });
 
                       if (isWc) {
@@ -3830,6 +3844,38 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
 
   const nbaAtsAtPickLimit = isNbaAts && localPicks.size >= NBA_ATS_MAX_PICKS;
 
+  const pickRevealPool = useMemo((): PickRevealPoolContext | undefined => {
+    const formatEtYmd = (instant: Date) => new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(instant);
+    const shiftCalendarDay = (ymd: string, deltaDays: number): string => {
+      const d = new Date(`${ymd}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + deltaDays);
+      return formatEtYmd(d);
+    };
+    if (isLiveNhlWeekly) {
+      return {
+        sport: "nhl",
+        poolType: "pickem",
+        pickFrequency: "weekly",
+        sandboxMode: false,
+        saturdayEtFallback: leaderboard?.weekEnd ? shiftCalendarDay(leaderboard.weekEnd, -1) : null,
+      };
+    }
+    if (isNbaAts && !isSandbox) {
+      return {
+        sport: "nba",
+        poolType: "nba_ats",
+        sandboxMode: false,
+        saturdayEtFallback: leaderboard?.weekStart ? shiftCalendarDay(leaderboard.weekStart, 1) : null,
+      };
+    }
+    return undefined;
+  }, [isLiveNhlWeekly, isNbaAts, isSandbox, leaderboard?.weekEnd, leaderboard?.weekStart]);
+
   const nbaAtsRangeLabel = useMemo(() => {
     if (!isNbaAts) return "";
     const fromApi = (slate as { weekLabel?: string } | undefined)?.weekLabel;
@@ -5729,6 +5775,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
               isWc={is3way}
               phase={leaderboard.phase}
               showHomeAwayLabels={showSoccerHomeAwayLabels}
+              pickRevealPool={pickRevealPool}
             />
           )}
         </TabsContent>
@@ -5745,6 +5792,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                 isLoading={lbLoading}
                 dataUpdatedAt={lbDataUpdatedAt}
                 isFetching={lbFetching}
+                pickRevealPool={pickRevealPool}
               />
             ) : isNbaAts ? (
               <PickEmLiveBoard
@@ -5757,6 +5805,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                 isLoading={lbLoading || gamesLoading}
                 dataUpdatedAt={lbDataUpdatedAt}
                 isFetching={lbFetching || gamesFetching}
+                pickRevealPool={pickRevealPool}
               />
             ) : isMlsWeekly ? (
               <PickEmLiveBoard

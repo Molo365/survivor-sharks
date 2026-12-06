@@ -1,5 +1,5 @@
 import type { PickEmPlayerPick } from "@workspace/api-client-react";
-import { getVisiblePickEmPick } from "@/lib/pickReveal";
+import { getVisiblePickEmPick, type PickRevealPoolContext } from "@/lib/pickReveal";
 
 export type PickEmLiveGame = {
   id: string;
@@ -127,6 +127,8 @@ export function resolvePickEmLivePickCell(
     entryUserId: number;
     currentUserId: number | null;
     scoringMode?: PickEmLiveScoringMode;
+    pickRevealPool?: PickRevealPoolContext;
+    slateGameStartTimes?: string[];
   },
 ): { state: PickEmLiveCellState; abbr: string | null } {
   const scoringMode = opts.scoringMode ?? "straight";
@@ -134,6 +136,9 @@ export function resolvePickEmLivePickCell(
     entryUserId: opts.entryUserId,
     currentUserId: opts.currentUserId,
     gameStartTime: game.startTime,
+    sandboxMode: opts.pickRevealPool?.sandboxMode,
+    pool: opts.pickRevealPool,
+    slateGameStartTimes: opts.slateGameStartTimes,
   });
 
   if (!visible?.pickedTeamId) {
