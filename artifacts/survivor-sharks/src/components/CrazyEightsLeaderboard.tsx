@@ -172,6 +172,63 @@ function formatWeekendPickRecord(won: number, lost: number, pending: number, tot
   return `${parts.join(", ")} · ${total} pick${total === 1 ? "" : "s"}`;
 }
 
+/** Mobile: compact green W, red L, muted pending (no horizontal scroll). Desktop: full sentence. */
+function WeekendPickRecord({
+  won,
+  lost,
+  pending,
+  total,
+}: {
+  won: number;
+  lost: number;
+  pending: number;
+  total: number;
+}) {
+  const aria = formatWeekendPickRecord(won, lost, pending, total);
+  return (
+    <>
+      <div
+        className="sm:hidden text-right tabular-nums font-bebas text-[1.05rem] leading-none tracking-tight"
+        aria-label={aria}
+        title={aria}
+      >
+        <span className="text-green-400/95">{won}</span>
+        <span className="text-muted-foreground/35 mx-px" aria-hidden>
+          -
+        </span>
+        <span className="text-red-400/95">{lost}</span>
+        {pending > 0 && (
+          <>
+            <span className="text-muted-foreground/35 mx-px" aria-hidden>
+              -
+            </span>
+            <span className="text-muted-foreground/70">{pending}</span>
+          </>
+        )}
+      </div>
+      <p className="hidden sm:block text-xs text-right text-muted-foreground leading-snug" aria-label={aria}>
+        <span className="text-green-400/90">
+          {won} win{won === 1 ? "" : "s"}
+        </span>
+        {", "}
+        <span className="text-red-400/90">
+          {lost} loss{lost === 1 ? "" : "es"}
+        </span>
+        {pending > 0 && (
+          <>
+            {", "}
+            <span className="text-muted-foreground/80">{pending} pending</span>
+          </>
+        )}
+        <span className="text-muted-foreground/45">
+          {" "}
+          · {total} picks
+        </span>
+      </p>
+    </>
+  );
+}
+
 function formatWeekendPointsLabel(
   pointsEarned: number,
   pointsPossible: number,
@@ -525,8 +582,8 @@ export function CrazyEightsLeaderboard({
                 ? nhlData?.tiebreakerActualPoints
                 : nhlData?.tiebreakerActualShotsOnGoal;
               const rowGrid = showTb
-                ? "grid-cols-[2.25rem_minmax(0,1fr)_minmax(5.5rem,1fr)_3.25rem_minmax(4.5rem,5.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.15fr)_minmax(8rem,1fr)_4rem_minmax(5rem,5.75rem)]"
-                : "grid-cols-[2.25rem_minmax(0,1fr)_minmax(6.5rem,1fr)_3.75rem] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(9rem,1fr)_4.5rem]";
+                ? "grid-cols-[2.25rem_minmax(0,1fr)_2.5rem_3.25rem_minmax(4.5rem,5.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.15fr)_minmax(8rem,1fr)_4rem_minmax(5rem,5.75rem)]"
+                : "grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(3.5rem,4.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(9rem,1fr)_4.5rem]";
               return (
                 <>
                   <div
@@ -538,7 +595,8 @@ export function CrazyEightsLeaderboard({
                     <span aria-hidden />
                     <span className="text-left">Player</span>
                     <span className="text-right leading-snug normal-case font-medium text-muted-foreground/65">
-                      Wins & losses
+                      <span className="sm:hidden">W-L</span>
+                      <span className="hidden sm:inline">Wins & losses</span>
                     </span>
                     <span className="text-right pr-1">Points</span>
                     {showTb && nhlData.tiebreakerColumnHeader && (
@@ -555,7 +613,6 @@ export function CrazyEightsLeaderboard({
                       const rank = idx + 1;
                       const isMe = player.userId === user?.id;
                       const allDone = player.pending === 0;
-                      const recordLine = formatWeekendPickRecord(player.won, player.lost, player.pending, player.total);
                       const pointsLine = formatWeekendPointsLabel(
                         player.pointsEarned,
                         player.pointsPossible,
@@ -595,18 +652,12 @@ export function CrazyEightsLeaderboard({
                               )}
                             </div>
                           </div>
-                          <p className="text-[11px] sm:text-xs text-right text-muted-foreground leading-snug" aria-label={recordLine}>
-                            <span className="text-green-400/90">{player.won} win{player.won === 1 ? "" : "s"}</span>
-                            {", "}
-                            <span className="text-red-400/90">{player.lost} loss{player.lost === 1 ? "" : "es"}</span>
-                            {player.pending > 0 && (
-                              <>
-                                {", "}
-                                <span className="text-muted-foreground/80">{player.pending} pending</span>
-                              </>
-                            )}
-                            <span className="text-muted-foreground/45"> · {player.total} picks</span>
-                          </p>
+                          <WeekendPickRecord
+                            won={player.won}
+                            lost={player.lost}
+                            pending={player.pending}
+                            total={player.total}
+                          />
                           <div className="text-right pr-1">
                             <span className={cn(
                               "font-bebas text-xl sm:text-2xl leading-none tabular-nums",
