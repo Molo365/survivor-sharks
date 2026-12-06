@@ -21,6 +21,25 @@ describe("isOpponentPickVisible", () => {
     expect(isOpponentPickVisible({ isOwnPick: false, result: "correct" })).toBe(true);
   });
 
+  it("shows NHL weekly opponent picks after Saturday 7 PM ET pool lock", () => {
+    const sundayGame = "2025-12-07T18:00:00.000Z";
+    const saturdayGame = "2025-12-06T22:00:00.000Z";
+    const slate = [saturdayGame, sundayGame];
+    vi.useFakeTimers();
+    vi.setSystemTime(etWallClockToUtc("2025-12-06", 19, 30));
+    expect(
+      isOpponentPickVisible({
+        isOwnPick: false,
+        result: "pending",
+        gameStartTime: sundayGame,
+        pool: { sport: "nhl", poolType: "pickem", pickFrequency: "weekly" },
+        slateGameStartTimes: slate,
+        saturdayEtFallback: "2025-12-06",
+      }),
+    ).toBe(true);
+    vi.useRealTimers();
+  });
+
   it("shows NFL opponent picks after 1 PM ET Sunday slate reveal", () => {
     const mnf = "2025-09-09T00:15:00Z";
     const slate = ["2025-09-07T17:00:00Z", mnf];
@@ -56,6 +75,27 @@ describe("getVisiblePickEmPick", () => {
       currentUserId: 1,
       gameStartTime: future,
     })).toBeUndefined();
+  });
+
+  it("shows NHL opponent pick after Saturday lock even before Sunday tip", () => {
+    const sundayGame = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const saturdayGame = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+    vi.useFakeTimers();
+    const satEt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    vi.setSystemTime(etWallClockToUtc(satEt, 20, 0));
+    expect(getVisiblePickEmPick(pick, {
+      entryUserId: 2,
+      currentUserId: 1,
+      gameStartTime: sundayGame,
+      pool: { sport: "nhl", poolType: "pickem", pickFrequency: "weekly", saturdayEtFallback: satEt },
+      slateGameStartTimes: [saturdayGame, sundayGame],
+    })).toEqual(pick);
+    vi.useRealTimers();
   });
 
   it("shows opponent pick after kickoff when API revealed team id but game startTime is missing on grid", () => {

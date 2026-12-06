@@ -10,6 +10,7 @@ import {
   type PickEmLiveGame,
   type PickEmLiveScoringMode,
 } from "@/lib/pickEmLivePickCell";
+import type { PickRevealPoolContext } from "@/lib/pickReveal";
 import { formatSecondsAgo } from "@/lib/nflPickEmLivePickCell";
 
 const GAME_COL_MIN = 52;
@@ -140,6 +141,7 @@ export type PickEmLiveBoardProps = {
   isLoading?: boolean;
   dataUpdatedAt?: number;
   isFetching?: boolean;
+  pickRevealPool?: PickRevealPoolContext;
 };
 
 export function PickEmLiveBoard({
@@ -153,7 +155,9 @@ export function PickEmLiveBoard({
   isLoading = false,
   dataUpdatedAt = Date.now(),
   isFetching = false,
+  pickRevealPool,
 }: PickEmLiveBoardProps) {
+  const slateGameStartTimes = games.map((game) => game.startTime).filter(Boolean) as string[];
   const a = ACCENT_STYLES[accent];
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Map<number, HTMLTableRowElement>>(new Map());
@@ -397,6 +401,8 @@ export function PickEmLiveBoard({
                       entryUserId: entry.userId,
                       currentUserId,
                       scoringMode,
+                      pickRevealPool,
+                      slateGameStartTimes,
                     });
                     return (
                       <td key={game.id} className="py-1.5 px-0.5 text-center align-middle">
