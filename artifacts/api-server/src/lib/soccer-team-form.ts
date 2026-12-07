@@ -1,3 +1,5 @@
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
+
 export type SoccerFormResult = "W" | "D" | "L";
 
 export interface SoccerFormMatch {
@@ -138,9 +140,9 @@ async function fetchDomesticLeagueSlug(competitionSlug: string, teamId: string):
   const cached = domesticSlugByTeamId.get(teamId);
   if (cached) return cached;
 
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${competitionSlug}/teams/${teamId}`;
+  const url = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/soccer/${competitionSlug}/teams/${teamId}`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!res.ok) return null;
     const data = (await res.json()) as { team?: { defaultLeague?: { slug?: string } } };
     const slug = data.team?.defaultLeague?.slug;
@@ -152,9 +154,9 @@ async function fetchDomesticLeagueSlug(competitionSlug: string, teamId: string):
 }
 
 async function fetchSlugSchedule(slug: string, teamId: string): Promise<SoccerFormMatch[]> {
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/teams/${teamId}/schedule`;
+  const url = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/soccer/${slug}/teams/${teamId}/schedule`;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    const res = await espnHttpFetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!res.ok) return [];
     const data = (await res.json()) as { events?: EspnScheduleEvent[] };
     return (data.events ?? [])
