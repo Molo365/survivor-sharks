@@ -59,6 +59,8 @@ const SPORT_FORM_SLUGS: Record<string, string[]> = {
   intl: ["fifa.friendly", "fifa.world"],
 };
 
+const domesticSlugByTeamId = new Map<string, string>();
+
 type EspnScheduleEvent = {
   id?: string;
   date?: string;
@@ -66,34 +68,63 @@ type EspnScheduleEvent = {
   competitions?: Array<{
     status?: { type?: { completed?: boolean } };
     competitors?: Array<{
+      id?: string;
       homeAway?: string;
       winner?: boolean;
-      score?: string;
+      score?: string | { displayValue?: string; value?: number };
       team?: { id?: string };
     }>;
   }>;
 };
 
-function parseFormFromEvent(event: EspnScheduleEvent, teamId: string): SoccerFormMatch | null {
+export function espnCompetitorScore(score: unknown): number | null {
+  if (score == null) return null;
+  if (typeof score === "number" && Number.isFinite(score)) return score;
+  if (typeof score === "string") {
+    const parsed = parseInt(score, 10);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  if (typeof score === "object") {
+    const row = score as { displayValue?: string; value?: number };
+    if (row.displayValue != null) {
+      const parsed = parseInt(String(row.displayValue), 10);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    if (typeof row.value === "number" && Number.isFinite(row.value)) return row.value;
+  }
+  return null;
+}
+
+function competitorIsTeam(
+  competitor: { id?: string; team?: { id?: string } },
+  teamId: string,
+): boolean {
+  const want = String(teamId);
+  return String(competitor.team?.id ?? "") === want || String(competitor.id ?? "") === want;
+}
+
+export function parseFormFromEvent(event: EspnScheduleEvent, teamId: string): SoccerFormMatch | null {
   const comp = event.competitions?.[0];
   if (!comp?.status?.type?.completed) return null;
   const competitors = comp.competitors ?? [];
-  const me = competitors.find((c) => c.team?.id === teamId);
+  const me = competitors.find((c) => competitorIsTeam(c, teamId));
   if (!me) return null;
   const home = competitors.find((c) => c.homeAway === "home");
   const away = competitors.find((c) => c.homeAway === "away");
-  const hs = home?.score != null ? parseInt(String(home.score), 10) : NaN;
-  const as = away?.score != null ? parseInt(String(away.score), 10) : NaN;
+  const hs = espnCompetitorScore(home?.score);
+  const as = espnCompetitorScore(away?.score);
   let result: SoccerFormResult;
-  if (Number.isFinite(hs) && Number.isFinite(as) && hs === as) {
+  if (hs != null && as != null && hs === as) {
     result = "D";
   } else if (me.winner === true) {
     result = "W";
   } else {
     result = "L";
   }
+  const homeDisplay = espnCompetitorScore(home?.score);
+  const awayDisplay = espnCompetitorScore(away?.score);
   const scoreLine =
-    home?.score != null && away?.score != null ? `${home.score}–${away.score}` : null;
+    homeDisplay != null && awayDisplay != null ? `${homeDisplay}–${awayDisplay}` : null;
   return {
     result,
     eventId: String(event.id ?? ""),
@@ -101,6 +132,23 @@ function parseFormFromEvent(event: EspnScheduleEvent, teamId: string): SoccerFor
     shortName: event.shortName ?? null,
     scoreLine,
   };
+}
+
+async function fetchDomesticLeagueSlug(competitionSlug: string, teamId: string): Promise<string | null> {
+  const cached = domesticSlugByTeamId.get(teamId);
+  if (cached) return cached;
+
+  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${competitionSlug}/teams/${teamId}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { team?: { defaultLeague?: { slug?: string } } };
+    const slug = data.team?.defaultLeague?.slug;
+    if (slug) domesticSlugByTeamId.set(teamId, slug);
+    return slug ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchSlugSchedule(slug: string, teamId: string): Promise<SoccerFormMatch[]> {
@@ -117,6 +165,15 @@ async function fetchSlugSchedule(slug: string, teamId: string): Promise<SoccerFo
   }
 }
 
+async function scheduleSlugsForTeam(sport: string, teamId: string): Promise<string[]> {
+  const sportSlugs = SPORT_FORM_SLUGS[sport] ?? ["uefa.champions"];
+  const primary = sportSlugs[0] ?? "uefa.champions";
+  const mappedDomestic = DOMESTIC_LEAGUE_SLUG[teamId] ?? null;
+  const discoveredDomestic =
+    mappedDomestic == null ? await fetchDomesticLeagueSlug(primary, teamId) : null;
+  return [...new Set([...sportSlugs, mappedDomestic, discoveredDomestic].filter(Boolean))] as string[];
+}
+
 /** Last five completed matches (W/D/L), merging competition schedules when needed. */
 export async function fetchSoccerTeamForm(input: {
   teamId: string;
@@ -124,9 +181,7 @@ export async function fetchSoccerTeamForm(input: {
   limit?: number;
 }): Promise<SoccerFormMatch[]> {
   const limit = input.limit ?? 5;
-  const sportSlugs = SPORT_FORM_SLUGS[input.sport] ?? ["uefa.champions"];
-  const domestic = DOMESTIC_LEAGUE_SLUG[input.teamId];
-  const slugs = [...new Set([...sportSlugs, domestic].filter(Boolean))];
+  const slugs = await scheduleSlugsForTeam(input.sport, input.teamId);
 
   const batches = await Promise.all(slugs.map((slug) => fetchSlugSchedule(slug, input.teamId)));
   const byId = new Map<string, SoccerFormMatch>();
@@ -151,4 +206,8 @@ export async function fetchSoccerMatchupForm(input: {
     fetchSoccerTeamForm({ teamId: input.homeTeamId, sport: input.sport }),
   ]);
   return { away, home };
+}
+
+export function clearSoccerTeamFormCachesForTests(): void {
+  domesticSlugByTeamId.clear();
 }
