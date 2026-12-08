@@ -1444,12 +1444,23 @@ function WeeklyLeaderboard({
   const tbGuess = (entry: PickEmLeaderboardEntry) =>
     tiebreakerSport === "nba" ? entry.tiebreakerPointsGuess : entry.tiebreakerShotsOnGoalGuess;
 
-  function renderWeekTotal(entry: PickEmLeaderboardEntry, pct: number | null) {
+  /** Short slates (CL matchdays, Fri–Mon): one mobile row with name + day chips + total. */
+  const mobileInlineDays = days.length <= 4 && !tbCol;
+
+  function renderWeekTotal(entry: PickEmLeaderboardEntry, pct: number | null, compact?: boolean) {
     const inner = (
       <>
-        <span className="font-bebas text-xl text-foreground">{entry.correct}</span>
-        <span className="font-bebas text-sm text-muted-foreground/40">/{entry.picked}</span>
-        {pct !== null && <div className="text-[10px] text-muted-foreground/50 leading-none">{pct}%</div>}
+        <span className={cn("font-bebas text-foreground", compact ? "text-lg leading-none" : "text-xl")}>
+          {entry.correct}
+        </span>
+        <span className={cn("font-bebas text-muted-foreground/40", compact ? "text-xs leading-none" : "text-sm")}>
+          /{entry.picked}
+        </span>
+        {pct !== null && (
+          <div className={cn("text-muted-foreground/50 leading-none", compact ? "text-[9px]" : "text-[10px]")}>
+            {pct}%
+          </div>
+        )}
       </>
     );
     if (enableWeekPickModal && entry.picked > 0) {
@@ -1475,13 +1486,15 @@ function WeeklyLeaderboard({
     date: string,
     breakdownMap: Map<string, PickEmDailyBreakdown>,
     isPanelOpen: boolean,
-    layout: "table" | "stack",
+    layout: "table" | "stack" | "inline",
     rowBg?: string,
   ) {
     const day = breakdownMap.get(date);
     const isPast = date < todayEt;
     const isToday = date === todayEt;
     const isCellOpen = isPanelOpen && openCell?.date === date;
+    const compact = layout === "inline";
+    const cellSize = compact ? "w-7 h-7" : "w-9 h-9";
 
     const cellInner = day ? (() => {
       const allCorrect = day.correct === day.picked && day.picked > 0;
@@ -1491,7 +1504,8 @@ function WeeklyLeaderboard({
           title={`View ${dayAbbrev(date)} picks`}
           onClick={() => toggleCell(entry.userId, date)}
           className={cn(
-            "w-9 h-9 flex flex-col items-center justify-center rounded-md border transition-all cursor-pointer",
+            cellSize,
+            "flex flex-col items-center justify-center rounded-md border transition-all cursor-pointer",
             layout === "table" ? "mx-auto" : "",
             isCellOpen
               ? "ring-2 ring-primary/50 border-primary/50 bg-primary/10"
@@ -1500,38 +1514,52 @@ function WeeklyLeaderboard({
               : "bg-muted/20 border-border/30 hover:bg-muted/30",
           )}
         >
-          <span className={cn("font-bebas text-sm leading-none", isCellOpen ? "text-primary" : allCorrect ? "text-green-400" : "text-foreground")}>
+          <span className={cn(
+            "font-bebas leading-none",
+            compact ? "text-xs" : "text-sm",
+            isCellOpen ? "text-primary" : allCorrect ? "text-green-400" : "text-foreground",
+          )}>
             {day.correct}
           </span>
-          <span className="text-[8px] text-muted-foreground/50 leading-none">/{day.picked}</span>
+          <span className={cn("text-muted-foreground/50 leading-none", compact ? "text-[7px]" : "text-[8px]")}>
+            /{day.picked}
+          </span>
         </button>
       );
     })() : (isPast || isToday) ? (
       <div className={cn(
-        "w-9 h-9 flex items-center justify-center rounded-md border",
+        cellSize,
+        "flex items-center justify-center rounded-md border",
         layout === "table" ? "mx-auto" : "",
         isToday ? "border-primary/20 bg-primary/5" : "border-border/15 bg-transparent",
       )}>
-        <span className={cn("text-xs", isToday ? "text-primary/30" : "text-muted-foreground/20")}>—</span>
+        <span className={cn(compact ? "text-[10px]" : "text-xs", isToday ? "text-primary/30" : "text-muted-foreground/20")}>—</span>
       </div>
     ) : (
       <div className={cn(
-        "w-9 h-9 flex items-center justify-center rounded-md border border-border/10 bg-transparent",
+        cellSize,
+        "flex items-center justify-center rounded-md border border-border/10 bg-transparent",
         layout === "table" ? "mx-auto" : "",
       )}>
         <span className="text-[10px] text-muted-foreground/15">·</span>
       </div>
     );
 
-    if (layout === "stack") {
+    if (layout === "inline" || layout === "stack") {
+      const labelClass = cn(
+        "font-bold uppercase tracking-wider leading-none",
+        compact ? "text-[7px]" : "text-[9px]",
+        date === todayEt ? "text-primary" : "text-muted-foreground/50",
+      );
       return (
-        <div key={date} className="flex flex-col items-center gap-0.5 min-w-[2.35rem] shrink-0">
-          <span className={cn(
-            "text-[9px] font-bold uppercase tracking-wider",
-            date === todayEt ? "text-primary" : "text-muted-foreground/50",
-          )}>
-            {dayAbbrev(date)}
-          </span>
+        <div
+          key={date}
+          className={cn(
+            "flex flex-col items-center shrink-0",
+            compact ? "gap-0 min-w-[1.85rem]" : "gap-0.5 min-w-[2.35rem]",
+          )}
+        >
+          <span className={labelClass}>{dayAbbrev(date)}</span>
           {cellInner}
         </div>
       );
@@ -1567,19 +1595,25 @@ function WeeklyLeaderboard({
             <div
               key={entry.userId}
               className={cn(
-                "px-3 py-3",
+                "px-2.5",
+                mobileInlineDays ? "py-2" : "px-3 py-3",
                 isMe ? "bg-primary/5" : idx % 2 === 0 ? "bg-transparent" : "bg-muted/[0.03]",
               )}
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className={cn("flex items-center min-w-0", mobileInlineDays ? "gap-1" : "gap-2")}>
                 <span className={cn(
-                  "font-bebas text-base w-5 shrink-0 text-center",
+                  "font-bebas shrink-0 text-center",
+                  mobileInlineDays ? "text-sm w-4" : "text-base w-5",
                   entry.rank === 1 ? "text-yellow-400" : entry.rank === 2 ? "text-zinc-300" : entry.rank === 3 ? "text-amber-600" : "text-muted-foreground/40",
                 )}>
                   {entry.rank}
                 </span>
-                <span className={cn("font-medium text-sm truncate min-w-0 flex-1", isMe ? "text-primary" : "text-foreground")}>
-                  <PickStatusIndicator status={pickStatusByUserId.get(entry.userId)} className="mr-1.5 align-middle" />
+                <span className={cn(
+                  "font-medium truncate min-w-0",
+                  mobileInlineDays ? "text-xs flex-1 max-w-[38%]" : "text-sm flex-1",
+                  isMe ? "text-primary" : "text-foreground",
+                )}>
+                  <PickStatusIndicator status={pickStatusByUserId.get(entry.userId)} className={cn("align-middle", mobileInlineDays ? "mr-1" : "mr-1.5")} />
                   <MemberNameButton
                     userId={entry.userId}
                     sheetExtras={{ rank: entry.rank, subtitle: `${entry.correct}/${entry.picked} correct this week` }}
@@ -1588,25 +1622,39 @@ function WeeklyLeaderboard({
                   >
                     {entry.displayName || entry.username}
                   </MemberNameButton>
-                  {isMe && <span className="ml-1 text-[9px] font-bold uppercase tracking-widest text-primary/50">you</span>}
+                  {isMe && (
+                    <span className={cn(
+                      "ml-0.5 font-bold uppercase tracking-widest text-primary/50",
+                      mobileInlineDays ? "text-[8px]" : "text-[9px]",
+                    )}>
+                      you
+                    </span>
+                  )}
                 </span>
-                <div className="flex items-center gap-3 shrink-0">
-                  {renderWeekTotal(entry, pct)}
+                {mobileInlineDays ? (
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {days.map((date) => renderDayControl(entry, date, breakdownMap, isPanelOpen, "inline"))}
+                  </div>
+                ) : null}
+                <div className={cn("flex items-center shrink-0", mobileInlineDays ? "gap-1 ml-auto text-right" : "gap-3")}>
+                  {renderWeekTotal(entry, pct, mobileInlineDays)}
                   {tbCol && tiebreakerColumnHeader && (
                     <TiebreakerStandingsColumnGuess guess={tbGuess(entry)} className="min-w-[2.75rem]" />
                   )}
                 </div>
               </div>
-              <div
-                className={cn(
-                  "mt-2.5 flex gap-x-2 gap-y-2",
-                  days.length > 4 ? "flex-wrap" : "flex-nowrap",
-                )}
-              >
-                {days.map((date) => renderDayControl(entry, date, breakdownMap, isPanelOpen, "stack"))}
-              </div>
+              {!mobileInlineDays ? (
+                <div
+                  className={cn(
+                    "mt-2.5 flex gap-x-2 gap-y-2",
+                    days.length > 4 ? "flex-wrap" : "flex-nowrap",
+                  )}
+                >
+                  {days.map((date) => renderDayControl(entry, date, breakdownMap, isPanelOpen, "stack"))}
+                </div>
+              ) : null}
               {isPanelOpen && openCell && (
-                <div className="mt-3 rounded-lg border border-border/30 overflow-hidden">
+                <div className={cn("rounded-lg border border-border/30 overflow-hidden", mobileInlineDays ? "mt-2" : "mt-3")}>
                   <DailyPickPanel poolId={poolId} userId={entry.userId} date={openCell.date} isNbaAts={isNbaAts} />
                 </div>
               )}
