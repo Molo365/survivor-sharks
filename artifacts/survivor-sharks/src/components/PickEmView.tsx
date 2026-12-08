@@ -66,6 +66,7 @@ import { MemberNameButton } from "@/components/PoolMemberIdentity";
 import { invalidatePoolQueries } from "@/lib/queryUtils";
 import { pickEmNhlMobileTeamCode } from "@/lib/pickEmTeamLabel";
 import { getVisiblePickEmPick, type PickRevealPoolContext } from "@/lib/pickReveal";
+import { generateWeeklyLeaderboardDays } from "@/lib/pickEmLeaderboardDays";
 import { PoolLivePlaceholder } from "@/components/PoolLivePlaceholder";
 import { PickEmLiveBoard } from "@/components/PickEmLiveBoard";
 import { CommissionerWeeklyPickEmPayouts } from "@/components/CommissionerWeeklyPickEmPayouts";
@@ -1090,32 +1091,6 @@ function dayAbbrev(dateStr: string): string {
   return SHORT_DAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
 }
 
-function generateWeekDays(weekStart: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => offsetDate(weekStart, i));
-}
-
-/** Super League / MLS leaderboard columns — use API week bounds (Fri–Mon or Mon–Sun). */
-function generateWeeklyLeaderboardDays(
-  weekStart: string,
-  weekEnd: string,
-  options: { isNbaAts?: boolean; isSuperLeague?: boolean },
-): string[] {
-  if (options.isNbaAts) return generateAtsDays(weekStart);
-  if (options.isSuperLeague) {
-    const days: string[] = [];
-    for (let cur = weekStart; cur <= weekEnd; cur = offsetDate(cur, 1)) {
-      days.push(cur);
-    }
-    return days;
-  }
-  return generateWeekDays(weekStart);
-}
-
-/** NBA ATS leaderboard columns — weekStart from the API is the Friday of that weekend */
-function generateAtsDays(weekendFriday: string): string[] {
-  return [weekendFriday, offsetDate(weekendFriday, 1), offsetDate(weekendFriday, 2)];
-}
-
 function formatNbaAtsDayHeading(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Intl.DateTimeFormat("en-US", {
@@ -1550,7 +1525,7 @@ function WeeklyLeaderboard({
 
     if (layout === "stack") {
       return (
-        <div key={date} className="flex flex-col items-center gap-0.5 min-w-[2.75rem]">
+        <div key={date} className="flex flex-col items-center gap-0.5 min-w-[2.35rem] shrink-0">
           <span className={cn(
             "text-[9px] font-bold uppercase tracking-wider",
             date === todayEt ? "text-primary" : "text-muted-foreground/50",
@@ -1622,7 +1597,12 @@ function WeeklyLeaderboard({
                   )}
                 </div>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-2">
+              <div
+                className={cn(
+                  "mt-2.5 flex gap-x-2 gap-y-2",
+                  days.length > 4 ? "flex-wrap" : "flex-nowrap",
+                )}
+              >
                 {days.map((date) => renderDayControl(entry, date, breakdownMap, isPanelOpen, "stack"))}
               </div>
               {isPanelOpen && openCell && (
