@@ -11,6 +11,7 @@ export type NflConfidenceWeeklyWinnerLeaderboard = {
     gradedPicks: number;
     totalPicks: number;
     potSplit: boolean;
+    weeklyTiebreakerGuess?: number | null;
   }>;
 };
 

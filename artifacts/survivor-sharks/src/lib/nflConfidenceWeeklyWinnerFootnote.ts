@@ -1,20 +1,19 @@
 import type { NflConfidenceWeeklyWinnerLeaderboard } from "./nflConfidenceWeeklyWinner";
-
-function displayName(p: { displayName: string | null; username: string }): string {
-  return p.displayName?.trim() || p.username;
-}
+import { weeklyBonusTiebreakerCompact } from "./weeklyBonusTiebreakerCompact";
 
 export type NflConfidenceWeeklyWinnerFootnote = {
   useTiebreakerTitle: boolean;
+  headline: string;
+  detail: string | null;
   line: string;
 };
 
-/** Explain why one name won the week when the board shows a tie on points. */
+/** Compact note when one name won the week on a combined-yards tiebreaker. */
 export function nflConfidenceWeeklyWinnerFootnote(
-  week: number,
+  _week: number,
   data: NflConfidenceWeeklyWinnerLeaderboard | undefined,
 ): NflConfidenceWeeklyWinnerFootnote | null {
-  if (!data || data.actualPassingYards == null || data.players.length === 0) {
+  if (!data || data.players.length === 0) {
     return null;
   }
 
@@ -24,34 +23,43 @@ export function nflConfidenceWeeklyWinnerFootnote(
     return null;
   }
 
-  const tiedNames = tiedOnPoints.map(displayName).join(" & ");
   const weekWinners = data.players.filter((p) => p.rank === 1);
   const splitWin =
     weekWinners.length > 1 || weekWinners.some((p) => p.potSplit);
-  const winnerLabel = weekWinners.map(displayName).join(" & ");
 
-  const actualPass = data.actualPassingYards;
-  const actualRush = data.actualRushingYards;
-  const actualParts: string[] = [];
-  if (actualPass != null) actualParts.push(`${actualPass} pass yds`);
-  if (actualRush != null) actualParts.push(`${actualRush} rush yds`);
-  const actualLabel = actualParts.length > 0 ? actualParts.join(", ") : null;
+  const actual =
+    data.actualPassingYards != null && data.actualRushingYards != null
+      ? data.actualPassingYards + data.actualRushingYards
+      : data.actualPassingYards;
 
   if (splitWin) {
+    const compact = weeklyBonusTiebreakerCompact({
+      tiedPlayers: tiedOnPoints.map((p) => ({
+        userId: p.userId,
+        weeklyTiebreakerGuess: p.weeklyTiebreakerGuess ?? null,
+      })),
+      winnerUserIds: weekWinners.map((w) => w.userId),
+      actual,
+    });
     return {
       useTiebreakerTitle: true,
-      line: `Week ${week}: ${tiedNames} tied at ${topPoints} pts and split the week after the combined-yards tiebreaker${
-        actualLabel ? ` (actual ${actualLabel})` : ""
-      }.`,
+      headline: "Split on tiebreaker",
+      detail: compact.detail,
+      line: compact.detail ? `Split on tiebreaker · ${compact.detail}` : "Split on tiebreaker",
     };
   }
 
+  const compact = weeklyBonusTiebreakerCompact({
+    tiedPlayers: tiedOnPoints.map((p) => ({
+      userId: p.userId,
+      weeklyTiebreakerGuess: p.weeklyTiebreakerGuess ?? null,
+    })),
+    winnerUserIds: weekWinners.map((w) => w.userId),
+    actual,
+  });
+
   return {
     useTiebreakerTitle: true,
-    line: `Week ${week}: tied at ${topPoints} pts with ${tiedNames}. ${winnerLabel} won the week${
-      actualLabel
-        ? ` — closest combined passing-yards tiebreaker (actual ${actualLabel})`
-        : " on the tiebreaker"
-    }. The leaderboard still shows each player’s weekly points.`,
+    ...compact,
   };
 }

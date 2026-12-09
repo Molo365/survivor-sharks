@@ -222,6 +222,32 @@ function PickEmExpandPanel({
           No picks submitted this week.
         </p>
       )}
+
+      {weekData && (() => {
+        const p = weekData.players.find((pl) => pl.userId === player.userId) as
+          | (typeof weekData.players)[number] & { weeklyTiebreakerGuess?: number | null }
+          | undefined;
+        const guess = p?.weeklyTiebreakerGuess;
+        if (guess == null && weekData.tiebreakerActual == null) return null;
+        return (
+          <p className="mt-3 text-xs text-muted-foreground/80">
+            {guess != null ? (
+              <span>
+                Tiebreaker guess:{" "}
+                <span className="font-semibold tabular-nums text-foreground">{guess}</span>
+              </span>
+            ) : null}
+            {weekData.tiebreakerActual != null ? (
+              <span className={guess != null ? " ml-2" : ""}>
+                Actual:{" "}
+                <span className="font-semibold tabular-nums text-foreground">
+                  {weekData.tiebreakerActual}
+                </span>
+              </span>
+            ) : null}
+          </p>
+        );
+      })()}
     </div>
   );
 }
@@ -236,6 +262,9 @@ interface PickEmSeasonLeaderboardProps {
   actualPassingYards: number | null;
   actualRushingYards: number | null;
   isLoading: boolean;
+  /** Week where weekly bonus was won on tiebreaker (shows TB on that cell) */
+  weeklyBonusWinnerWeek?: number | null;
+  weeklyBonusWinnerUserId?: number | null;
 }
 
 export function PickEmSeasonLeaderboard({
@@ -246,6 +275,8 @@ export function PickEmSeasonLeaderboard({
   actualPassingYards,
   actualRushingYards,
   isLoading,
+  weeklyBonusWinnerWeek = null,
+  weeklyBonusWinnerUserId = null,
 }: PickEmSeasonLeaderboardProps) {
   const [selectedCell, setSelectedCell] = useState<{
     userId: number;
@@ -301,20 +332,32 @@ export function PickEmSeasonLeaderboard({
     }
 
     const pct = ws.total > 0 ? Math.round((ws.correct / ws.total) * 100) : null;
+    const isWeeklyBonusTbWin =
+      wk === weeklyBonusWinnerWeek &&
+      player.userId === weeklyBonusWinnerUserId;
 
     return {
       clickable: true,
-      tooltip: `${player.displayName ?? player.username} — Wk${wk}: ${ws.correct}/${ws.total}`,
+      tooltip: isWeeklyBonusTbWin
+        ? `${player.displayName ?? player.username} — Wk${wk}: ${ws.correct}/${ws.total} · weekly bonus (tiebreaker)`
+        : `${player.displayName ?? player.username} — Wk${wk}: ${ws.correct}/${ws.total}`,
       content: (
-        <div className="flex flex-col items-center min-w-[38px] mx-auto">
+        <div
+          className={cn(
+            "flex flex-col items-center min-w-[38px] mx-auto rounded px-0.5",
+            isWeeklyBonusTbWin && "ring-1 ring-amber-400/45 bg-amber-500/10",
+          )}
+        >
           <span
             className={cn(
               "font-bebas text-base leading-none tabular-nums",
-              pct !== null && pct >= 60
-                ? "text-green-400"
-                : pct !== null && pct < 40
-                  ? "text-red-400/70"
-                  : "text-foreground/80",
+              isWeeklyBonusTbWin
+                ? "text-amber-200"
+                : pct !== null && pct >= 60
+                  ? "text-green-400"
+                  : pct !== null && pct < 40
+                    ? "text-red-400/70"
+                    : "text-foreground/80",
             )}
           >
             {ws.correct}
@@ -322,6 +365,11 @@ export function PickEmSeasonLeaderboard({
           <span className="text-[8px] text-muted-foreground/50 leading-none">
             /{ws.total}
           </span>
+          {isWeeklyBonusTbWin ? (
+            <span className="text-[7px] font-bold uppercase tracking-wide text-amber-300/90 leading-none mt-0.5">
+              TB
+            </span>
+          ) : null}
         </div>
       ),
     };
