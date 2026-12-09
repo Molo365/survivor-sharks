@@ -8,6 +8,10 @@ interface LeaderChipsProps {
   seasonLeader: LeaderChipSummary | null;
   liveGamesInProgress: number;
   onSelect: () => void;
+  /** Shown under the chips when last week’s bonus was decided by tiebreaker */
+  weekWinnerFootnote?: string | null;
+  /** Use BONUS WINNER label on the left chip when a tiebreaker picked the bonus */
+  weekWinnerUsedTiebreaker?: boolean;
 }
 
 function leaderValue(leader: LeaderChipSummary | null): string {
@@ -38,9 +42,11 @@ function LeaderValue({ leader }: { leader: LeaderChipSummary | null }) {
   );
 }
 
-function leftChipLabel(left: LeaderChipLeftDisplay): string {
+function leftChipLabel(left: LeaderChipLeftDisplay, weekWinnerUsedTiebreaker?: boolean): string {
   if (left.mode === "previous-week") {
-    return `WEEK ${left.weekNumber} WINNER`;
+    return weekWinnerUsedTiebreaker
+      ? `WEEK ${left.weekNumber} BONUS WINNER`
+      : `WEEK ${left.weekNumber} WINNER`;
   }
   return `WEEK ${left.weekNumber} LEADER`;
 }
@@ -63,11 +69,14 @@ export function LeaderChips({
   seasonLeader,
   liveGamesInProgress,
   onSelect,
+  weekWinnerFootnote,
+  weekWinnerUsedTiebreaker,
 }: LeaderChipsProps) {
   const showLivePulse = left.mode === "current-week" && liveGamesInProgress > 0;
   const leftTitle = left.mode === "upcoming" ? UPCOMING_LEADER_HINT : undefined;
 
   return (
+    <div className="flex w-full flex-col gap-1.5">
     <div className="flex w-full gap-2">
       <button
         type="button"
@@ -80,7 +89,7 @@ export function LeaderChips({
           {showLivePulse && (
             <span className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-green-400" aria-hidden="true" />
           )}
-          {leftChipLabel(left)}
+          {leftChipLabel(left, weekWinnerUsedTiebreaker)}
           {left.mode === "upcoming" && (
             <span className="hidden font-sans font-semibold normal-case tracking-normal text-muted-foreground/70 sm:inline">
               · Sun eve
@@ -111,6 +120,10 @@ export function LeaderChips({
           <LeaderValue leader={seasonLeader} />
         </span>
       </button>
+    </div>
+    {weekWinnerFootnote ? (
+      <p className="text-[11px] leading-snug text-muted-foreground px-0.5">{weekWinnerFootnote}</p>
+    ) : null}
     </div>
   );
 }
