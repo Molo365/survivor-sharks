@@ -122,7 +122,9 @@ export function LeaderChips({
       </button>
     </div>
     {weekWinnerFootnote ? (
-      <p className="text-[11px] leading-snug text-muted-foreground px-0.5">{weekWinnerFootnote}</p>
+      <p className="text-[11px] leading-snug text-amber-200/80 bg-amber-500/5 border border-amber-500/15 rounded-md px-2.5 py-2">
+        {weekWinnerFootnote}
+      </p>
     ) : null}
     </div>
   );
