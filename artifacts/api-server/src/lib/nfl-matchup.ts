@@ -1,5 +1,6 @@
 import { parseEspnNflSpread } from "./nfl-pickem-ats-spread-parse";
 import { espnHttpFetch } from "./espn-http";
+import { fetchNflDivisionStandings } from "./espn";
 
 const ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const ESPN_NFL_CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl";
@@ -55,6 +56,8 @@ export interface NflMatchupTeamSide {
   primaryColor: string | null;
   alternateColor: string | null;
   records: NflMatchupTeamRecords;
+  /** e.g. "2nd in AFC South" from live division standings */
+  divisionStanding: string | null;
   offense: NflMatchupTeamOffense;
   defense: NflMatchupTeamDefense;
   leaders: NflMatchupTeamLeader[];
@@ -99,6 +102,29 @@ function parseTeamStatistics(data: unknown): NflMatchupTeamOffense {
 function recordSummary(items: Array<{ type?: string; summary?: string }>, type: string): string | null {
   const row = items.find((i) => i.type === type);
   return row?.summary?.trim() || null;
+}
+
+function ordinalPlace(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  const mod10 = n % 10;
+  if (mod10 === 1) return `${n}st`;
+  if (mod10 === 2) return `${n}nd`;
+  if (mod10 === 3) return `${n}rd`;
+  return `${n}th`;
+}
+
+function divisionStandingForTeam(
+  teamId: string,
+  groups: Awaited<ReturnType<typeof fetchNflDivisionStandings>>,
+): string | null {
+  for (const group of groups) {
+    const index = group.teams.findIndex((t) => t.id === teamId);
+    if (index >= 0) {
+      return `${ordinalPlace(index + 1)} in ${group.divisionName}`;
+    }
+  }
+  return null;
 }
 
 function normalizeEspnHex(hex: unknown): string | null {
@@ -339,6 +365,7 @@ async function loadTeamSide(
       primaryColor: profile.primaryColor,
       alternateColor: profile.alternateColor,
       records: profile.records,
+      divisionStanding: null,
       offense,
       defense: {
         ...defenseYards,
@@ -358,7 +385,8 @@ export async function buildNflMatchupPayload(input: {
 }): Promise<NflMatchupPayload> {
   const seasontype = input.seasontype ?? 2;
 
-  const [away, home, spread] = await Promise.all([
+  const [standings, away, home, spread] = await Promise.all([
+    fetchNflDivisionStandings(),
     loadTeamSide(input.awayTeamId, input.season, seasontype),
     loadTeamSide(input.homeTeamId, input.season, seasontype),
     input.eventId ? loadSpreadForEvent(input.eventId, input.homeTeamId, input.awayTeamId) : Promise.resolve({
@@ -368,10 +396,15 @@ export async function buildNflMatchupPayload(input: {
     } satisfies NflMatchupSpread),
   ]);
 
+  const withDivision = (side: NflMatchupTeamSide): NflMatchupTeamSide => ({
+    ...side,
+    divisionStanding: divisionStandingForTeam(side.teamId, standings),
+  });
+
   return {
     season: input.season,
-    away,
-    home,
+    away: withDivision(away),
+    home: withDivision(home),
     spread,
   };
 }

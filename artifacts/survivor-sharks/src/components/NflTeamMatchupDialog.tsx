@@ -28,6 +28,7 @@ type MatchupSide = {
   primaryColor: string | null;
   alternateColor: string | null;
   records: { overall: string | null; home: string | null; away: string | null };
+  divisionStanding: string | null;
   offense: {
     passYpg: number | null;
     rushYpg: number | null;
@@ -79,6 +80,48 @@ function StatLine({ label, value }: { label: string; value: number | null }) {
   );
 }
 
+function TeamRecordHighlight({
+  records,
+  divisionStanding,
+  accentColor,
+}: {
+  records: MatchupSide["records"];
+  divisionStanding: string | null;
+  accentColor: string | null | undefined;
+}) {
+  return (
+    <div
+      className="rounded-md border border-border/35 bg-black/20 px-2 py-2 space-y-2"
+      style={accentColor ? { borderColor: hexToRgba(accentColor, 0.35) } : undefined}
+    >
+      {divisionStanding ? (
+        <p
+          className="text-[10px] font-semibold text-center leading-tight"
+          style={{ color: accentColor ?? undefined }}
+        >
+          {divisionStanding}
+        </p>
+      ) : null}
+      <div className="text-center">
+        <p className="text-[9px] font-bold uppercase tracking-wider text-muted-foreground/75">Season record</p>
+        <p className="font-bebas text-[1.65rem] leading-none tabular-nums tracking-wide text-foreground">
+          {records.overall ?? "—"}
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <div className="rounded border border-border/25 bg-muted/10 px-1 py-1 text-center">
+          <p className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground/70">Home</p>
+          <p className="text-sm font-semibold tabular-nums text-foreground">{records.home ?? "—"}</p>
+        </div>
+        <div className="rounded border border-border/25 bg-muted/10 px-1 py-1 text-center">
+          <p className="text-[8px] font-bold uppercase tracking-wide text-muted-foreground/70">Away</p>
+          <p className="text-sm font-semibold tabular-nums text-foreground">{records.away ?? "—"}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TeamSeasonColumn({
   side,
   roleLabel,
@@ -116,13 +159,11 @@ function TeamSeasonColumn({
             <p className="text-[10px] text-muted-foreground truncate">{side.displayName}</p>
           </div>
         </div>
-        <p className="text-[11px] text-muted-foreground/90 tabular-nums">
-          {side.records.overall ?? "—"}
-          <span className="text-muted-foreground/45">
-            {" "}
-            · H {side.records.home ?? "—"} · A {side.records.away ?? "—"}
-          </span>
-        </p>
+        <TeamRecordHighlight
+          records={side.records}
+          divisionStanding={side.divisionStanding}
+          accentColor={brand}
+        />
       </div>
 
       <div>
