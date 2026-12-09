@@ -1902,9 +1902,9 @@ export function PickEmSeasonView({
     [currentLbWeek, leaderChipLeaders, prevWeek, prevWeekWinners],
   );
   const weeklyBonusFootnote = useMemo(() => {
-    if (leaderChipLeft.mode !== "previous-week" || prevWeek == null) return null;
+    if (prevWeek == null) return null;
     return weeklyBonusWinnerFootnote(prevWeek, prevWeekResults ?? undefined);
-  }, [leaderChipLeft.mode, prevWeek, prevWeekResults]);
+  }, [prevWeek, prevWeekResults]);
   const actualPassingYards = leaderboard?.actualPassingYards ?? null;
   const actualRushingYards = leaderboard?.actualRushingYards ?? null;
   const tbActualsKnown = actualPassingYards !== null && actualRushingYards !== null;
@@ -2220,12 +2220,15 @@ export function PickEmSeasonView({
 
               {/* Week winner banner */}
               {prevWeekWinners && prevWeek !== null && (
-                <div className="flex items-center gap-3 rounded-xl border border-yellow-500/25 bg-yellow-500/[0.08] px-4 py-3">
+                <div className="rounded-xl border border-yellow-500/25 bg-yellow-500/[0.08] px-4 py-3 space-y-2">
+                <div className="flex items-center gap-3">
                   <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
                   <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold text-yellow-200">
                       Week {prevWeek}{" "}
-                      {prevWeekResults?.tiebreakerStatus === "pending"
+                      {weeklyBonusFootnote?.chipLabel === "WEEK_BONUS_WINNER"
+                        ? "bonus winner"
+                        : prevWeekResults?.tiebreakerStatus === "pending"
                         ? "Tie — pending tiebreaker:"
                         : `Winner${prevWeekWinners.length > 1 ? "s" : ""}:`}
                     </span>
@@ -2270,6 +2273,10 @@ export function PickEmSeasonView({
                       )
                     ) : null}
                   </div>
+                </div>
+                {weeklyBonusFootnote?.line ? (
+                  <p className="text-xs leading-snug text-amber-100/85 pl-7">{weeklyBonusFootnote.line}</p>
+                ) : null}
                 </div>
               )}
 
