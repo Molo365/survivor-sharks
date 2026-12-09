@@ -1,4 +1,5 @@
 import { parseEspnNflSpread } from "./nfl-pickem-ats-spread-parse";
+import { espnHttpFetch } from "./espn-http";
 
 const ESPN_NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const ESPN_NFL_CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl";
@@ -166,7 +167,7 @@ function boxscoreStatValue(
 
 async function fetchDefenseYpg(teamId: string, season: number, seasontype: number): Promise<Omit<NflMatchupTeamDefense, "ppg">> {
   return cached(`nfl-def-yds:${season}:${seasontype}:${teamId}`, async () => {
-    const schedRes = await fetch(
+    const schedRes = await espnHttpFetch(
       `${ESPN_NFL}/teams/${teamId}/schedule?season=${season}&seasontype=${seasontype}`,
       { signal: AbortSignal.timeout(12_000) },
     );
@@ -202,7 +203,7 @@ async function fetchDefenseYpg(teamId: string, season: number, seasontype: numbe
       const summaries = await Promise.all(
         batch.map(async (eventId) => {
           try {
-            const res = await fetch(`${ESPN_NFL_SUMMARY}?event=${eventId}`, {
+            const res = await espnHttpFetch(`${ESPN_NFL_SUMMARY}?event=${eventId}`, {
               signal: AbortSignal.timeout(10_000),
             });
             if (!res.ok) return null;
@@ -310,8 +311,8 @@ async function loadTeamSide(
 ): Promise<NflMatchupTeamSide> {
   return cached(`nfl-matchup-side:${season}:${seasontype}:${teamId}`, async () => {
     const [profileRes, statsRes, defenseYards, leaders] = await Promise.all([
-      fetch(`${ESPN_NFL}/teams/${teamId}`, { signal: AbortSignal.timeout(10_000) }),
-      fetch(`${ESPN_NFL}/teams/${teamId}/statistics?season=${season}&seasontype=${seasontype}`, {
+      espnHttpFetch(`${ESPN_NFL}/teams/${teamId}`, { signal: AbortSignal.timeout(10_000) }),
+      espnHttpFetch(`${ESPN_NFL}/teams/${teamId}/statistics?season=${season}&seasontype=${seasontype}`, {
         signal: AbortSignal.timeout(10_000),
       }),
       fetchDefenseYpg(teamId, season, seasontype),
@@ -382,7 +383,7 @@ async function loadSpreadForEvent(
 ): Promise<NflMatchupSpread> {
   return cached(`nfl-matchup-spread:${eventId}`, async () => {
     try {
-      const res = await fetch(`${ESPN_NFL_SUMMARY}?event=${eventId}`, {
+      const res = await espnHttpFetch(`${ESPN_NFL_SUMMARY}?event=${eventId}`, {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {

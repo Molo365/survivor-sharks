@@ -1,5 +1,6 @@
 import { parseEspnNbaSpread } from "./nba-ats-spread-parse";
 import { nhlSeasonYearFromDate } from "./nhl-season-year";
+import { espnHttpFetch } from "./espn-http";
 
 const ESPN_NHL = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl";
 const ESPN_NHL_CORE = "https://sports.core.api.espn.com/v2/sports/hockey/leagues/nhl";
@@ -213,8 +214,8 @@ async function loadTeamSide(
 ): Promise<NhlMatchupTeamSide> {
   return cached(`nhl-matchup-side:${season}:${seasontype}:${teamId}`, async () => {
     const [profileRes, statsRes, leaders] = await Promise.all([
-      fetch(`${ESPN_NHL}/teams/${teamId}`, { signal: AbortSignal.timeout(10_000) }),
-      fetch(`${ESPN_NHL}/teams/${teamId}/statistics?season=${season}&seasontype=${seasontype}`, {
+      espnHttpFetch(`${ESPN_NHL}/teams/${teamId}`, { signal: AbortSignal.timeout(10_000) }),
+      espnHttpFetch(`${ESPN_NHL}/teams/${teamId}/statistics?season=${season}&seasontype=${seasontype}`, {
         signal: AbortSignal.timeout(10_000),
       }),
       fetchTeamLeaders(teamId, season, seasontype),
@@ -249,7 +250,7 @@ async function loadSpreadForEvent(
 ): Promise<NhlMatchupSpread> {
   return cached(`nhl-matchup-spread:${eventId}`, async () => {
     try {
-      const res = await fetch(`${ESPN_NHL_SUMMARY}?event=${encodeURIComponent(eventId)}`, {
+      const res = await espnHttpFetch(`${ESPN_NHL_SUMMARY}?event=${encodeURIComponent(eventId)}`, {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) {
