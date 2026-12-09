@@ -104,6 +104,7 @@ import { TiebreakerActualsCard } from "@/components/TiebreakerActualsCard";
 import { PickEmSeasonLeaderboard } from "@/components/PickEmSeasonLeaderboard";
 import { LeaderChips } from "@/components/LeaderChips";
 import { getLeaders, resolveLeaderChipLeftDisplay } from "@/lib/leaderChips";
+import { weeklyBonusWinnerFootnote } from "@/lib/nflWeeklyBonusWinnerFootnote";
 import { PickVisibilityNotice } from "@/components/PickVisibilityNotice";
 import { CancelPoolButton } from "@/components/CancelPoolButton";
 import { BroadcastEmailDialog } from "@/components/BroadcastEmailDialog";
@@ -1900,6 +1901,10 @@ export function PickEmSeasonView({
     }),
     [currentLbWeek, leaderChipLeaders, prevWeek, prevWeekWinners],
   );
+  const weeklyBonusFootnote = useMemo(() => {
+    if (leaderChipLeft.mode !== "previous-week" || prevWeek == null) return null;
+    return weeklyBonusWinnerFootnote(prevWeek, prevWeekResults ?? undefined);
+  }, [leaderChipLeft.mode, prevWeek, prevWeekResults]);
   const actualPassingYards = leaderboard?.actualPassingYards ?? null;
   const actualRushingYards = leaderboard?.actualRushingYards ?? null;
   const tbActualsKnown = actualPassingYards !== null && actualRushingYards !== null;
@@ -2126,6 +2131,8 @@ export function PickEmSeasonView({
             seasonLeader={leaderChipLeaders.season}
             liveGamesInProgress={leaderboard.liveGamesInProgress ?? 0}
             onSelect={() => handleActiveTabChange("leaderboard")}
+            weekWinnerFootnote={weeklyBonusFootnote?.line}
+            weekWinnerUsedTiebreaker={weeklyBonusFootnote?.chipLabel === "WEEK_BONUS_WINNER"}
           />
         </div>
       )}
