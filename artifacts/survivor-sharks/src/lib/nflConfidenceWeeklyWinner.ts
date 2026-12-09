@@ -1,6 +1,7 @@
 export type NflConfidenceWeeklyWinnerLeaderboard = {
   week: number;
   actualPassingYards: number | null;
+  actualRushingYards?: number | null;
   players: Array<{
     rank: number;
     userId: number;

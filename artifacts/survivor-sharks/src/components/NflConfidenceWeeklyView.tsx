@@ -36,6 +36,7 @@ import {
   resolveNflConfidenceWeeklyWinnerDisplay,
   type NflConfidenceWeeklyWinnerLeaderboard,
 } from "@/lib/nflConfidenceWeeklyWinner";
+import { nflConfidenceWeeklyWinnerFootnote } from "@/lib/nflConfidenceWeeklyWinnerFootnote";
 import { NflConfidenceWeeklyPickDetailDialog } from "@/components/NflConfidenceWeeklyPickDetailDialog";
 import { CommissionerWeeklyPickEmBalances } from "@/components/CommissionerWeeklyPickEmBalances";
 import { useGetPool } from "@workspace/api-client-react";
@@ -72,36 +73,49 @@ export function NflConfidenceWeeklyWinnerBanner({ poolId, currentWeek }: { poolI
 
   if (!weekWinner) return null;
 
+  const boardForWeek = isLastWeek ? previousWeekData : currentWeekData;
+  const footnote = nflConfidenceWeeklyWinnerFootnote(displayWeek, boardForWeek);
+  const usedTb = footnote?.useTiebreakerTitle ?? false;
+
   const titleLabel = isLastWeek
-    ? `🏆 Last Week's Winner · Week ${displayWeek}`
-    : `🏆 Week ${displayWeek} Winner`;
+    ? usedTb
+      ? `🏆 Last Week · Week ${displayWeek} (tiebreaker)`
+      : `🏆 Last Week's Winner · Week ${displayWeek}`
+    : usedTb
+      ? `🏆 Week ${displayWeek} (tiebreaker)`
+      : `🏆 Week ${displayWeek} Winner`;
 
   return (
-    <div className="rounded-lg border border-yellow-500/40 bg-gradient-to-r from-yellow-500/10 to-amber-600/5 px-4 py-3.5 flex items-center gap-3">
-      <Trophy className="w-5 h-5 text-yellow-400 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 mb-0.5">
-          {titleLabel}
-        </p>
-        <p className="font-bebas text-lg tracking-wide leading-none text-foreground truncate">
-          {weekWinner.displayName ?? weekWinner.username}
-          {weekWinner.potSplit && (
-            <span className="text-muted-foreground/60 text-base ml-1.5 font-sans font-normal">(split pot)</span>
-          )}
-        </p>
+    <div className="rounded-lg border border-yellow-500/40 bg-gradient-to-r from-yellow-500/10 to-amber-600/5 px-4 py-3.5 space-y-2">
+      <div className="flex items-center gap-3">
+        <Trophy className="w-5 h-5 text-yellow-400 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 mb-0.5">
+            {titleLabel}
+          </p>
+          <p className="font-bebas text-lg tracking-wide leading-none text-foreground truncate">
+            {weekWinner.displayName ?? weekWinner.username}
+            {weekWinner.potSplit && (
+              <span className="text-muted-foreground/60 text-base ml-1.5 font-sans font-normal">(split pot)</span>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openWinnerPicks}
+          className="text-right shrink-0 rounded-lg px-2 py-1 -mr-1 hover:bg-yellow-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
+          title="View this player's picks"
+          aria-label={`View ${weekWinner.displayName ?? weekWinner.username}'s Week ${displayWeek} picks`}
+        >
+          <p className="font-bebas text-2xl text-yellow-400 leading-none underline decoration-yellow-500/40 underline-offset-4">
+            {weekWinner.weekPoints}
+          </p>
+          <p className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">pts · tap</p>
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={openWinnerPicks}
-        className="text-right shrink-0 rounded-lg px-2 py-1 -mr-1 hover:bg-yellow-500/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500/40"
-        title="View this player's picks"
-        aria-label={`View ${weekWinner.displayName ?? weekWinner.username}'s Week ${displayWeek} picks`}
-      >
-        <p className="font-bebas text-2xl text-yellow-400 leading-none underline decoration-yellow-500/40 underline-offset-4">
-          {weekWinner.weekPoints}
-        </p>
-        <p className="text-[10px] text-muted-foreground/60 uppercase tracking-wider">pts · tap</p>
-      </button>
+      {footnote ? (
+        <p className="text-[11px] leading-snug text-muted-foreground pl-8">{footnote.line}</p>
+      ) : null}
       <NflConfidenceWeeklyPickDetailDialog
         poolId={poolId}
         week={displayWeek}
