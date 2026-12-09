@@ -105,6 +105,7 @@ import { PickEmSeasonLeaderboard } from "@/components/PickEmSeasonLeaderboard";
 import { LeaderChips } from "@/components/LeaderChips";
 import { getLeaders, resolveLeaderChipLeftDisplay } from "@/lib/leaderChips";
 import { weeklyBonusWinnerFootnote } from "@/lib/nflWeeklyBonusWinnerFootnote";
+import { WeeklyBonusTiebreakerNote } from "@/components/WeeklyBonusTiebreakerNote";
 import { PickVisibilityNotice } from "@/components/PickVisibilityNotice";
 import { CancelPoolButton } from "@/components/CancelPoolButton";
 import { BroadcastEmailDialog } from "@/components/BroadcastEmailDialog";
@@ -1905,6 +1906,19 @@ export function PickEmSeasonView({
     if (prevWeek == null) return null;
     return weeklyBonusWinnerFootnote(prevWeek, prevWeekResults ?? undefined);
   }, [prevWeek, prevWeekResults]);
+  const weeklyBonusTbWinner = useMemo(() => {
+    if (
+      weeklyBonusFootnote?.chipLabel !== "WEEK_BONUS_WINNER" ||
+      prevWeek == null ||
+      !prevWeekResults?.winners?.[0]
+    ) {
+      return { week: null as number | null, userId: null as number | null };
+    }
+    return {
+      week: prevWeek,
+      userId: prevWeekResults.winners[0]!.userId,
+    };
+  }, [weeklyBonusFootnote, prevWeek, prevWeekResults]);
   const actualPassingYards = leaderboard?.actualPassingYards ?? null;
   const actualRushingYards = leaderboard?.actualRushingYards ?? null;
   const tbActualsKnown = actualPassingYards !== null && actualRushingYards !== null;
@@ -2131,7 +2145,12 @@ export function PickEmSeasonView({
             seasonLeader={leaderChipLeaders.season}
             liveGamesInProgress={leaderboard.liveGamesInProgress ?? 0}
             onSelect={() => handleActiveTabChange("leaderboard")}
-            weekWinnerFootnote={weeklyBonusFootnote?.line}
+            weekWinnerFootnoteHeadline={
+              activeTab !== "picks" ? weeklyBonusFootnote?.headline : null
+            }
+            weekWinnerFootnoteDetail={
+              activeTab !== "picks" ? weeklyBonusFootnote?.detail : null
+            }
             weekWinnerUsedTiebreaker={weeklyBonusFootnote?.chipLabel === "WEEK_BONUS_WINNER"}
           />
         </div>
@@ -2220,8 +2239,8 @@ export function PickEmSeasonView({
 
               {/* Week winner banner */}
               {prevWeekWinners && prevWeek !== null && (
-                <div className="rounded-xl border border-yellow-500/25 bg-yellow-500/[0.08] px-4 py-3 space-y-2">
-                <div className="flex items-center gap-3">
+                <div className="rounded-xl border border-yellow-500/25 bg-yellow-500/[0.08] px-4 py-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <Trophy className="w-4 h-4 text-yellow-400 shrink-0" />
                   <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
                     <span className="text-sm font-semibold text-yellow-200">
@@ -2229,8 +2248,8 @@ export function PickEmSeasonView({
                       {weeklyBonusFootnote?.chipLabel === "WEEK_BONUS_WINNER"
                         ? "bonus winner"
                         : prevWeekResults?.tiebreakerStatus === "pending"
-                        ? "Tie — pending tiebreaker:"
-                        : `Winner${prevWeekWinners.length > 1 ? "s" : ""}:`}
+                        ? "tie pending"
+                        : `winner${prevWeekWinners.length > 1 ? "s" : ""}`}
                     </span>
                     <span className="text-sm text-yellow-300">
                       {prevWeekWinners
@@ -2272,11 +2291,16 @@ export function PickEmSeasonView({
                         </>
                       )
                     ) : null}
+                    {weeklyBonusFootnote?.chipLabel === "WEEK_BONUS_WINNER" && weeklyBonusFootnote.detail ? (
+                      <>
+                        <span className="text-yellow-500/50 text-xs">·</span>
+                        <span className="text-xs font-medium text-amber-200/90">
+                          Tiebreaker · {weeklyBonusFootnote.detail}
+                        </span>
+                      </>
+                    ) : null}
                   </div>
                 </div>
-                {weeklyBonusFootnote?.line ? (
-                  <p className="text-xs leading-snug text-amber-100/85 pl-7">{weeklyBonusFootnote.line}</p>
-                ) : null}
                 </div>
               )}
 
@@ -2520,6 +2544,12 @@ export function PickEmSeasonView({
                 </p>
               )}
               <PickVisibilityNotice kind="pickem-season" />
+              {weeklyBonusFootnote?.headline ? (
+                <WeeklyBonusTiebreakerNote
+                  headline={weeklyBonusFootnote.headline}
+                  detail={weeklyBonusFootnote.detail}
+                />
+              ) : null}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <h3 className="font-bebas text-2xl tracking-wide">
@@ -2557,6 +2587,8 @@ export function PickEmSeasonView({
                   actualPassingYards={actualPassingYards}
                   actualRushingYards={actualRushingYards}
                   isLoading={lbLoading}
+                  weeklyBonusWinnerWeek={weeklyBonusTbWinner.week}
+                  weeklyBonusWinnerUserId={weeklyBonusTbWinner.userId}
                 />
               )}
             </div>

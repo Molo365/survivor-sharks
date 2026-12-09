@@ -37,6 +37,7 @@ import {
   type NflConfidenceWeeklyWinnerLeaderboard,
 } from "@/lib/nflConfidenceWeeklyWinner";
 import { nflConfidenceWeeklyWinnerFootnote } from "@/lib/nflConfidenceWeeklyWinnerFootnote";
+import { WeeklyBonusTiebreakerNote } from "@/components/WeeklyBonusTiebreakerNote";
 import { NflConfidenceWeeklyPickDetailDialog } from "@/components/NflConfidenceWeeklyPickDetailDialog";
 import { CommissionerWeeklyPickEmBalances } from "@/components/CommissionerWeeklyPickEmBalances";
 import { useGetPool } from "@workspace/api-client-react";
@@ -114,7 +115,13 @@ export function NflConfidenceWeeklyWinnerBanner({ poolId, currentWeek }: { poolI
         </button>
       </div>
       {footnote ? (
-        <p className="text-[11px] leading-snug text-muted-foreground pl-8">{footnote.line}</p>
+        <div className="pl-8">
+          <WeeklyBonusTiebreakerNote
+            headline={footnote.headline}
+            detail={footnote.detail}
+            className="py-1"
+          />
+        </div>
       ) : null}
       <NflConfidenceWeeklyPickDetailDialog
         poolId={poolId}

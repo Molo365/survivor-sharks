@@ -1,18 +1,20 @@
 import type { NflPickEmSeasonWeekResults } from "@workspace/api-client-react";
+import {
+  weeklyBonusTiebreakerCompact,
+  type WeeklyBonusTiebreakerCompact,
+} from "./weeklyBonusTiebreakerCompact";
 
-export type WeeklyBonusWinnerFootnote = {
-  /** e.g. WEEK 13 BONUS WINNER when a tiebreaker picked the bonus winner */
+export type WeeklyBonusWinnerFootnote = WeeklyBonusTiebreakerCompact & {
   chipLabel: "WEEK_WINNER" | "WEEK_BONUS_WINNER";
-  line: string;
+  week: number;
 };
 
-function displayName(p: { displayName?: string | null; username: string }): string {
-  return p.displayName?.trim() || p.username;
-}
+type WeekPlayer = NflPickEmSeasonWeekResults["players"][number] & {
+  weeklyTiebreakerGuess?: number | null;
+};
 
 /**
- * Plain-language note for the LeaderChips row when last week's bonus was decided
- * by the combined-passing-yards tiebreaker after a tie on weekly score.
+ * Compact note when last week's bonus was decided by combined-yards tiebreaker.
  */
 export function weeklyBonusWinnerFootnote(
   week: number,
@@ -28,40 +30,31 @@ export function weeklyBonusWinnerFootnote(
     return null;
   }
 
-  const tiedNames = tiedOnScore.map(displayName).join(" & ");
-  const scoreLabel =
-    results.winners[0]!.total > 0
-      ? `${topScore}/${results.winners[0]!.total} correct`
-      : `${topScore} pts`;
+  const players = tiedOnScore as WeekPlayer[];
 
   if (results.tiebreakerStatus === "pending") {
-    return {
-      chipLabel: "WEEK_WINNER",
-      line: `Week ${week}: ${tiedNames} tied at ${scoreLabel}. Weekly bonus pays after the tiebreaker game (last kickoff on the slate).`,
-    };
+    const compact = weeklyBonusTiebreakerCompact({
+      tiedPlayers: players,
+      winnerUserIds: [],
+      actual: results.tiebreakerActual,
+      pending: true,
+    });
+    return { week, chipLabel: "WEEK_WINNER", ...compact };
   }
 
   if (results.tiebreakerStatus !== "resolved") {
     return null;
   }
 
-  const winnerLabel = results.winners.map(displayName).join(" & ");
-  const actual =
-    results.tiebreakerActual != null ? `${results.tiebreakerActual} combined pass yds` : null;
-
-  if (results.winners.length === 1) {
-    return {
-      chipLabel: "WEEK_BONUS_WINNER",
-      line: `Week ${week}: tied at ${scoreLabel} with ${tiedNames}. ${winnerLabel} won the weekly bonus${
-        actual ? ` — closest tiebreaker guess (actual ${actual})` : " on the tiebreaker"
-      }. Season standings still show everyone’s weekly score.`,
-    };
-  }
+  const compact = weeklyBonusTiebreakerCompact({
+    tiedPlayers: players,
+    winnerUserIds: results.winners.map((w) => w.userId),
+    actual: results.tiebreakerActual,
+  });
 
   return {
+    week,
     chipLabel: "WEEK_BONUS_WINNER",
-    line: `Week ${week}: ${tiedNames} tied at ${scoreLabel} and split the weekly bonus after the tiebreaker${
-      actual ? ` (actual ${actual})` : ""
-    }.`,
+    ...compact,
   };
 }

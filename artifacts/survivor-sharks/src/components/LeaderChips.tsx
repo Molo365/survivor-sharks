@@ -2,14 +2,16 @@ import type {
   LeaderChipLeftDisplay,
   LeaderChipSummary,
 } from "@/lib/leaderChips";
+import { WeeklyBonusTiebreakerNote } from "@/components/WeeklyBonusTiebreakerNote";
 
 interface LeaderChipsProps {
   left: LeaderChipLeftDisplay;
   seasonLeader: LeaderChipSummary | null;
   liveGamesInProgress: number;
   onSelect: () => void;
-  /** Shown under the chips when last week’s bonus was decided by tiebreaker */
-  weekWinnerFootnote?: string | null;
+  /** Compact tiebreaker callout under the chips */
+  weekWinnerFootnoteHeadline?: string | null;
+  weekWinnerFootnoteDetail?: string | null;
   /** Use BONUS WINNER label on the left chip when a tiebreaker picked the bonus */
   weekWinnerUsedTiebreaker?: boolean;
 }
@@ -69,7 +71,8 @@ export function LeaderChips({
   seasonLeader,
   liveGamesInProgress,
   onSelect,
-  weekWinnerFootnote,
+  weekWinnerFootnoteHeadline,
+  weekWinnerFootnoteDetail,
   weekWinnerUsedTiebreaker,
 }: LeaderChipsProps) {
   const showLivePulse = left.mode === "current-week" && liveGamesInProgress > 0;
@@ -121,10 +124,11 @@ export function LeaderChips({
         </span>
       </button>
     </div>
-    {weekWinnerFootnote ? (
-      <p className="text-[11px] leading-snug text-amber-200/80 bg-amber-500/5 border border-amber-500/15 rounded-md px-2.5 py-2">
-        {weekWinnerFootnote}
-      </p>
+    {weekWinnerFootnoteHeadline ? (
+      <WeeklyBonusTiebreakerNote
+        headline={weekWinnerFootnoteHeadline}
+        detail={weekWinnerFootnoteDetail}
+      />
     ) : null}
     </div>
   );
