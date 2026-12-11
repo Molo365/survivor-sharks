@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { SportLogo } from "@/components/SportLogo";
 import { SPORT_LABELS } from "@/lib/sport-branding";
 import { formatCrazyEightsPointsValue } from "@/lib/crazyEightsScoring";
+import { poolTypeBadgeLabel as resolvePoolTypeBadgeLabel } from "@/lib/poolTypeBadgeLabel";
 
 function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
@@ -52,16 +53,7 @@ const POOL_TYPE_LABELS: Record<string, string> = {
 };
 
 function poolTypeBadgeLabel(pool: Pool): string | null {
-  const pt = pool.poolType as string;
-  if (pt === "pickem") {
-    if (pool.sport === "championsleague" && pool.pickFrequency === "weekly") {
-      return "Season Pick-Ems";
-    }
-    return pool.pickFrequency === "weekly" ? "Weekly Pick-Ems" : "Daily Pick-Ems";
-  }
-  if (pt === "crazy_8s" && pool.sport === "nhl") return "Hit the Ice";
-  if (pt === "crazy_8s" && pool.sport === "nba") return "Fast Break";
-  return POOL_TYPE_LABELS[pt] ?? null;
+  return resolvePoolTypeBadgeLabel(pool) ?? POOL_TYPE_LABELS[pool.poolType as string] ?? null;
 }
 
 export function PoolCard({ pool, pickEmStat }: PoolCardProps) {

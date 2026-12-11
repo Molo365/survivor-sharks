@@ -52,6 +52,7 @@ import { useAndroidPoolBackToDashboard } from "@/hooks/useAndroidPoolBackToDashb
 import { POOL_TABS_LIST_CLASS, POOL_TAB_TRIGGER_BASE } from "@/lib/poolTabStyles";
 import { cn } from "@/lib/utils";
 import { PoolNonMemberNotice } from "@/components/PoolNonMemberNotice";
+import { poolTypeBadgeLabel } from "@/lib/poolTypeBadgeLabel";
 
 export default function PoolHome() {
   const { poolId: poolIdStr } = useParams();
@@ -403,9 +404,12 @@ export default function PoolHome() {
                       <ListOrdered className="w-3 h-3" /> NHL Division Predictor
                     </span>
                   )}
-                  {isCrazyEights && (
+                  {isCrazyEights && poolTypeBadgeLabel(pool) && (
                     <span className="flex items-center gap-1 bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-1 rounded">
-                      <Dice5 className="w-3 h-3" /> {pool.sport === "nhl" ? "Hit the Ice!" : "High Heat"}{(pool as any).pickFrequency ? ` · ${(pool as any).pickFrequency === "daily" ? "Daily" : "Weekly"}` : ""}
+                      <Dice5 className="w-3 h-3" /> {poolTypeBadgeLabel(pool)}
+                      {(pool as any).pickFrequency
+                        ? ` · ${(pool as any).pickFrequency === "daily" ? "Daily" : "Weekly"}`
+                        : ""}
                     </span>
                   )}
                   {isNflConfidence && (
