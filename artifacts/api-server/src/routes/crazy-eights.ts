@@ -44,6 +44,7 @@ import {
 import { isCrazyEightsFamilyPoolType, isFastBreakMultiplierPool } from "../lib/fast-break-pool";
 import { decimalOddsForTeam, loadNbaMoneylines } from "../lib/nba-ml-odds";
 import { crazyEightsCorrectPickPoints } from "../lib/crazy-eights-scoring";
+import { crazyEightsGridPickRevealed } from "../lib/crazy-eights-grid-reveal";
 import {
   buildCrazyEightsCommissionerBalanceSheet,
   isCrazyEightsCommissionerBalancesPool,
@@ -144,46 +145,6 @@ router.get("/periods", requireAuth, async (req, res) => {
   const payload = await listCrazyEightsPeriods(poolId, toCrazyEightsPeriodPool(pool));
   res.json(payload);
 });
-
-function isGridPickRevealed(opts: {
-  isOwnPick: boolean;
-  sandboxMode: boolean;
-  result: string | null;
-  game: EspnGame | undefined;
-  poolType?: string;
-  nhlWeekendSlateIsos?: string[];
-  nhlSaturdayEt?: string | null;
-  nbaWeekendSlateIsos?: string[];
-  nbaSaturdayEt?: string | null;
-}): boolean {
-  if (opts.isOwnPick) return true;
-  if (opts.result != null && opts.result !== "pending") return true;
-  if (opts.sandboxMode || !opts.game) return false;
-  if (opts.nhlWeekendSlateIsos?.length) {
-    return nhlWeekendPoolOpponentPickRevealed({
-      pool: {
-        sport: "nhl",
-        poolType: opts.poolType ?? "crazy_8s",
-        pickFrequency: "weekly",
-        sandboxMode: opts.sandboxMode,
-      },
-      isOwnPick: false,
-      result: opts.result,
-      gameStartIso: opts.game.date,
-      slateGameStartIsos: opts.nhlWeekendSlateIsos,
-      saturdayEtFallback: opts.nhlSaturdayEt ?? null,
-    });
-  }
-  if (opts.nbaWeekendSlateIsos?.length) {
-    if (opts.poolType === "fast_break_multiplier") {
-      return true;
-    }
-    if (nbaSaturdaySixPmLockActive(opts.nbaWeekendSlateIsos, undefined, opts.nbaSaturdayEt ?? null)) {
-      return true;
-    }
-  }
-  return new Date(opts.game.date).getTime() <= Date.now();
-}
 
 // ── NHL helper ────────────────────────────────────────────────────────────────
 
@@ -597,7 +558,7 @@ router.get("/grid", requireAuth, async (req, res) => {
         userMap.set(pick.userId, { userId: pick.userId, username: pick.username, displayName: pick.displayName ?? null, picks: new Map() });
       }
       const game = gameMap.get(pick.gameId);
-      const revealed = isGridPickRevealed({
+      const revealed = crazyEightsGridPickRevealed({
         isOwnPick: pick.userId === userId,
         sandboxMode: pool.sandboxMode ?? false,
         result: pick.result ?? null,
@@ -732,7 +693,7 @@ router.get("/grid", requireAuth, async (req, res) => {
         userMap.set(pick.userId, { userId: pick.userId, username: pick.username, displayName: pick.displayName ?? null, picks: new Map() });
       }
       const game = gameMap.get(pick.gameId);
-      const revealed = isGridPickRevealed({
+      const revealed = crazyEightsGridPickRevealed({
         isOwnPick: pick.userId === userId,
         sandboxMode: pool.sandboxMode ?? false,
         result: pick.result ?? null,
@@ -746,8 +707,11 @@ router.get("/grid", requireAuth, async (req, res) => {
         pickedTeamId: revealed ? pick.pickedTeamId : null,
         pickedTeamName: revealed ? pick.pickedTeamName : null,
         pickedTeamLogoUrl: revealed && game ? (pickedIsHome ? game.homeTeam.logo : game.awayTeam.logo) ?? null : null,
-        confidencePoints: (pick as any).confidencePoints ?? null,
-        lockedDecimalOdds: isMultiplier ? (pick as { lockedDecimalOdds?: number | null }).lockedDecimalOdds ?? null : null,
+        confidencePoints: revealed ? ((pick as any).confidencePoints ?? null) : null,
+        lockedDecimalOdds:
+          revealed && isMultiplier
+            ? (pick as { lockedDecimalOdds?: number | null }).lockedDecimalOdds ?? null
+            : null,
         result: pick.result ?? null,
       });
     }
@@ -855,7 +819,7 @@ router.get("/grid", requireAuth, async (req, res) => {
       userMap.set(pick.userId, { userId: pick.userId, username: pick.username, displayName: pick.displayName ?? null, picks: new Map() });
     }
     const game = gameMap.get(pick.gameId);
-    const revealed = isGridPickRevealed({
+    const revealed = crazyEightsGridPickRevealed({
       isOwnPick: pick.userId === userId,
       sandboxMode: pool.sandboxMode ?? false,
       result: pick.result ?? null,

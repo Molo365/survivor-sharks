@@ -121,11 +121,11 @@ export function getPoolRules(pool: PoolRulesPool | null | undefined): PoolRules 
           heading: "Lines and picks",
           items: [
             "You can only pick games that already have an ESPN money line. The decimal odds for your side lock in when you submit.",
-            "Submit all picks together before the first picked game starts, or before the pool locks — whichever comes first.",
+            "Submit in batches (up to 8 picks). Each batch locks at submit; you can add more when new lines post, until the pool locks.",
             NBA_WEEKEND_PICKS_OPEN_SENTENCE,
             PLATFORM_TUESDAY_OPENS_SENTENCE,
             NBA_WEEKEND_SATURDAY_LOCK_SENTENCE,
-            "Once you submit, picks are locked. A second submission is refused.",
+            "Other players cannot see your picks on a game until that game tips off, or until Saturday 6:00 PM ET (whichever comes first for that game).",
           ],
         },
         {
