@@ -16,6 +16,7 @@ import {
 } from "@/components/TiebreakerStandingsColumn";
 import type { TiebreakerMatchupGame } from "@/components/TiebreakerGuessDialogUi";
 import { crazyEightsCorrectPickPoints } from "@/lib/crazyEightsScoring";
+import { nbaMultiplierOpponentStandingsMasked } from "@/lib/nbaSlateReveal";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -178,12 +179,21 @@ function WeekendPickRecord({
   lost,
   pending,
   total,
+  standingsMasked,
 }: {
   won: number;
   lost: number;
   pending: number;
   total: number;
+  standingsMasked?: boolean;
 }) {
+  if (standingsMasked) {
+    return (
+      <p className="text-[10px] sm:text-xs text-right text-muted-foreground/50 leading-snug">
+        Hidden until Sat 6 PM ET
+      </p>
+    );
+  }
   const aria = formatWeekendPickRecord(won, lost, pending, total);
   return (
     <>
@@ -234,11 +244,12 @@ function formatWeekendPointsLabel(
   pointsPossible: number,
   allDone: boolean,
   poolType?: string,
+  hideOpponentCeiling?: boolean,
 ): string {
   const isMultiplier = poolType === "fast_break_multiplier";
   if (isMultiplier) {
     const fmt = (n: number) => n.toFixed(2);
-    if (allDone) return `${fmt(pointsEarned)} points`;
+    if (allDone || hideOpponentCeiling) return `${fmt(pointsEarned)} points`;
     return `${fmt(pointsEarned)} of ${fmt(pointsPossible)} pts`;
   }
   if (allDone) {
@@ -252,12 +263,13 @@ function formatWeekendPointsDisplay(
   pointsPossible: number,
   allDone: boolean,
   poolType?: string,
+  hideOpponentCeiling?: boolean,
 ): { main: string; suffix: string | null } {
   const isMultiplier = poolType === "fast_break_multiplier";
   if (isMultiplier) {
     return {
       main: pointsEarned.toFixed(2),
-      suffix: allDone ? null : `/${pointsPossible.toFixed(2)}`,
+      suffix: allDone || hideOpponentCeiling ? null : `/${pointsPossible.toFixed(2)}`,
     };
   }
   return {
@@ -502,6 +514,13 @@ export function CrazyEightsLeaderboard({
     const isAtMax = nhlDate === "" || nhlDate >= maxDate;
     const showWeekNav = !usePeriodSelector;
 
+    const nbaGameStartIsos =
+      isNba && poolType === "fast_break_multiplier"
+        ? (nhlData?.games ?? [])
+            .map((g) => (g as { startTime?: string }).startTime)
+            .filter((t): t is string => typeof t === "string")
+        : [];
+
     const ranked = (nhlData?.players ?? [])
       .map((p) => {
         const picks = Object.values(p.picks);
@@ -523,7 +542,10 @@ export function CrazyEightsLeaderboard({
         }, 0);
         return { ...p, won: won.length, lost: lost.length, pending: pending.length, total: picks.length, pointsEarned, pointsPossible };
       })
-      .sort((a, b) => b.pointsEarned - a.pointsEarned || b.pointsPossible - a.pointsPossible);
+      .sort((a, b) => {
+        if (b.pointsEarned !== a.pointsEarned) return b.pointsEarned - a.pointsEarned;
+        return b.pointsPossible - a.pointsPossible;
+      });
 
     if (nhlLoading) {
       return (
@@ -613,17 +635,25 @@ export function CrazyEightsLeaderboard({
                       const rank = idx + 1;
                       const isMe = player.userId === user?.id;
                       const allDone = player.pending === 0;
+                      const hideOpponentCeiling = nbaMultiplierOpponentStandingsMasked({
+                        friAnchorEt: nhlData?.date,
+                        gameStartIsos: nbaGameStartIsos,
+                        isOwnRow: isMe,
+                        sandboxMode,
+                      });
                       const pointsLine = formatWeekendPointsLabel(
                         player.pointsEarned,
                         player.pointsPossible,
                         allDone,
                         poolType,
+                        hideOpponentCeiling,
                       );
                       const pointsDisplay = formatWeekendPointsDisplay(
                         player.pointsEarned,
                         player.pointsPossible,
                         allDone,
                         poolType,
+                        hideOpponentCeiling,
                       );
                       return (
                         <div
@@ -657,6 +687,7 @@ export function CrazyEightsLeaderboard({
                             lost={player.lost}
                             pending={player.pending}
                             total={player.total}
+                            standingsMasked={hideOpponentCeiling}
                           />
                           <div className="text-right pr-1">
                             <span className={cn(
@@ -704,7 +735,7 @@ export function CrazyEightsLeaderboard({
         {ranked.length > 0 && (
           <p className="text-[11px] text-muted-foreground/40 text-center">
             {poolType === "fast_break_multiplier"
-              ? "Points = confidence × locked decimal odds on correct picks only"
+              ? "Points = confidence × locked decimal odds on correct picks only. Others’ card size and possible points stay hidden until Saturday 6:00 PM ET."
               : "Points earned = confidence points from correct picks only"}
           </p>
         )}

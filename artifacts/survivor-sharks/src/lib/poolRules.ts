@@ -125,7 +125,7 @@ export function getPoolRules(pool: PoolRulesPool | null | undefined): PoolRules 
             NBA_WEEKEND_PICKS_OPEN_SENTENCE,
             PLATFORM_TUESDAY_OPENS_SENTENCE,
             NBA_WEEKEND_SATURDAY_LOCK_SENTENCE,
-            "Other players cannot see your picks on a game until that game tips off, or until Saturday 6:00 PM ET (whichever comes first for that game).",
+            "Other players cannot see your picks on a game until that game tips off, or until Saturday 6:00 PM ET (whichever comes first for that game). On the leaderboard, your possible points and pick count stay hidden to others until that same Saturday lock.",
           ],
         },
         {

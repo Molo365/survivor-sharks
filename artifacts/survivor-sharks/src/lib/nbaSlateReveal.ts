@@ -30,3 +30,21 @@ export function nbaSaturdaySixPmLockActive(
   if (!lockAt) return false;
   return nowMs >= lockAt.getTime();
 }
+
+function offsetEtDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Opponent standings totals (ceiling / pick counts) stay hidden until Sat 6 PM ET lock. */
+export function nbaMultiplierOpponentStandingsMasked(opts: {
+  friAnchorEt: string | null | undefined;
+  gameStartIsos: string[];
+  isOwnRow: boolean;
+  sandboxMode?: boolean;
+  nowMs?: number;
+}): boolean {
+  if (opts.sandboxMode || opts.isOwnRow) return false;
+  const saturdayEt = opts.friAnchorEt ? offsetEtDate(opts.friAnchorEt, 1) : null;
+  return !nbaSaturdaySixPmLockActive(opts.gameStartIsos, opts.nowMs, saturdayEt);
+}
