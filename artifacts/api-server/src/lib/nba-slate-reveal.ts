@@ -11,13 +11,12 @@ export function isNbaWeekendOfficePool(pool: {
   return pool.poolType === "crazy_8s" || pool.poolType === "fast_break_multiplier";
 }
 
-/** Reminder deadlines anchor to Saturday 6 PM ET lock (card/reveal), not first tip-off. */
+/** Reminder deadlines anchor to Saturday 6 PM ET (multiplier email tracks only; not ATS pick lock). */
 export function usesNbaWeekendSaturdayOfficeLockReminders(pool: {
   sport: string;
   poolType: string;
 }): boolean {
-  return pool.sport === "nba"
-    && (pool.poolType === "nba_ats" || pool.poolType === "fast_break_multiplier");
+  return pool.sport === "nba" && pool.poolType === "fast_break_multiplier";
 }
 
 export function nbaSaturdaySixPmLockInstant(
@@ -39,10 +38,18 @@ export function nbaSaturdaySixPmLockActive(
   return nowMs >= lockAt.getTime();
 }
 
-const NBA_ATS_PREGAME_LOCK_MS = 5 * 60 * 1000;
+export const NBA_ATS_PREGAME_LOCK_MS = 5 * 60 * 1000;
+
+export function nbaWeekendSlateLastKickoffMs(slateGameStartIsos: string[]): number | null {
+  const kickoffs = slateGameStartIsos
+    .map((iso) => new Date(iso).getTime())
+    .filter(Number.isFinite);
+  if (kickoffs.length === 0) return null;
+  return Math.max(...kickoffs);
+}
 
 /**
- * Pick submission for NBA ATS: locks at tip (5-minute pregame) or Saturday 6 PM for unstarted games.
+ * Pick submission for NBA ATS: locks five minutes before that game's tip-off only.
  */
 export function nbaWeekendPoolGameSubmissionLocked(opts: {
   pool: { sport: string; poolType: string; sandboxMode?: boolean | null };
@@ -58,22 +65,21 @@ export function nbaWeekendPoolGameSubmissionLocked(opts: {
   const now = opts.nowMs ?? Date.now();
   const kickoff = new Date(opts.gameStartIso).getTime();
   if (!Number.isFinite(kickoff)) return false;
-  if (now >= kickoff - NBA_ATS_PREGAME_LOCK_MS) return true;
-  return nbaSaturdaySixPmLockActive(
-    opts.slateGameStartIsos,
-    now,
-    opts.saturdayEtFallback,
-  );
+  return now >= kickoff - NBA_ATS_PREGAME_LOCK_MS;
 }
 
 export function nbaWeekendPoolPeriodLocked(
   pool: { sport: string; poolType: string; sandboxMode?: boolean | null },
   slateGameStartIsos: string[],
-  saturdayEtFallback?: string | null,
+  _saturdayEtFallback?: string | null,
   nowMs: number = Date.now(),
 ): boolean {
   if (pool.sandboxMode || !isNbaWeekendOfficePool(pool)) return false;
-  return nbaSaturdaySixPmLockActive(slateGameStartIsos, nowMs, saturdayEtFallback);
+  if (pool.poolType === "nba_ats") {
+    const lastKickoff = nbaWeekendSlateLastKickoffMs(slateGameStartIsos);
+    return lastKickoff != null && nowMs >= lastKickoff - NBA_ATS_PREGAME_LOCK_MS;
+  }
+  return nbaSaturdaySixPmLockActive(slateGameStartIsos, nowMs, _saturdayEtFallback);
 }
 
 export function nbaWeekendPoolOpponentPickRevealed(opts: {
@@ -94,12 +100,7 @@ export function nbaWeekendPoolOpponentPickRevealed(opts: {
     opts.gameStarted ??
     (opts.gameStartIso != null && new Date(opts.gameStartIso).getTime() <= now);
   if (started) return true;
-  if (!isNbaWeekendOfficePool(opts.pool) || opts.pool.poolType !== "nba_ats") return false;
-  return nbaSaturdaySixPmLockActive(
-    opts.slateGameStartIsos,
-    now,
-    opts.saturdayEtFallback,
-  );
+  return false;
 }
 
 export function nbaWeekendPoolTiebreakerGuessRevealed(opts: {
@@ -116,6 +117,11 @@ export function nbaWeekendPoolTiebreakerGuessRevealed(opts: {
   if (opts.pool.isActive === false) return true;
   if (opts.pool.sandboxMode) return true;
   if (!isNbaWeekendOfficePool(opts.pool)) return false;
+  if (opts.pool.poolType === "nba_ats") {
+    const lastKickoff = nbaWeekendSlateLastKickoffMs(opts.slateGameStartIsos);
+    const now = opts.nowMs ?? Date.now();
+    return lastKickoff != null && now >= lastKickoff;
+  }
   return nbaSaturdaySixPmLockActive(
     opts.slateGameStartIsos,
     opts.nowMs ?? Date.now(),

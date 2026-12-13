@@ -3,7 +3,6 @@
  * the PicksGrid guard so PDF exports cannot leak opponent picks the on-screen grid hides.
  */
 
-import { isNbaWeekendOfficePool, nbaSaturdaySixPmLockActive } from "./nbaSlateReveal";
 import { isNflOfficePool, nflSundayOnePmRevealActive } from "./nflSlateReveal";
 import { isNhlWeekendOfficePool, nhlSaturdaySevenPmLockActive } from "./nhlSlateReveal";
 
@@ -31,9 +30,6 @@ export function isOpponentPickVisible(opts: {
   if (pool && slate?.length) {
     if (isNhlWeekendOfficePool(pool) && pool.poolType === "pickem" && !opts.sandboxMode) {
       if (nhlSaturdaySevenPmLockActive(slate, Date.now(), pool.saturdayEtFallback)) return true;
-    }
-    if (isNbaWeekendOfficePool(pool) && pool.poolType === "nba_ats" && !opts.sandboxMode) {
-      if (nbaSaturdaySixPmLockActive(slate, Date.now(), pool.saturdayEtFallback)) return true;
     }
     if (isNflOfficePool(pool) && !opts.sandboxMode && nflSundayOnePmRevealActive(slate)) {
       return true;

@@ -264,7 +264,7 @@ export function getPoolRules(pool: PoolRulesPool | null | undefined): PoolRules 
           items: [
             "Enter combined points (both teams) for the last game on the weekend slate.",
             "The closest guess wins; equally close guesses split the prize.",
-            `Tiebreaker guesses become visible when the pool locks Saturday at 6:00 PM ET (same moment as everyone's picks).`,
+            "Tiebreaker guesses become visible after the weekend's last game tips off (same moment everyone's picks are visible for that game).",
           ],
         },
         {
