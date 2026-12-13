@@ -236,8 +236,12 @@ export async function sendBroadcastEmail(
 export interface PickConfirmationItem {
   selection: string;
   matchup?: string | null;
+  /** Opponent display name for compact rows (pick vs opponent). */
+  opponent?: string | null;
   gameTime?: string | null;
 }
+
+export type PickConfirmationEmailLayout = "default" | "compact";
 
 export interface PicksConfirmationEmailInput {
   toEmail: string;
@@ -246,17 +250,21 @@ export interface PicksConfirmationEmailInput {
   confirmationNumber: string;
   submittedAt: Date;
   picks: PickConfirmationItem[];
+  /** Compact list for large straight-winner slates (NFL pick-ems). */
+  pickLayout?: PickConfirmationEmailLayout;
 }
 
 export function createPickConfirmationNumber(): string {
   return randomUUID();
 }
 
+const CONFIRMATION_TIME_ZONE = "America/Toronto";
+
 function formatConfirmationDate(value: Date | string): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Toronto",
+    timeZone: CONFIRMATION_TIME_ZONE,
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -264,6 +272,71 @@ function formatConfirmationDate(value: Date | string): string {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(date);
+}
+
+function formatConfirmationKickoffTime(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CONFIRMATION_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatConfirmationSlateDay(value: Date | string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CONFIRMATION_TIME_ZONE,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  }).format(date);
+}
+
+function compactSlateDayLabel(picks: PickConfirmationItem[]): string | null {
+  const days = new Set<string>();
+  for (const pick of picks) {
+    if (!pick.gameTime) continue;
+    const date = new Date(pick.gameTime);
+    if (Number.isNaN(date.getTime())) continue;
+    days.add(formatConfirmationSlateDay(date));
+  }
+  if (days.size !== 1) return null;
+  return [...days][0] ?? null;
+}
+
+function renderDefaultPickRow(pick: PickConfirmationItem): string {
+  const safeSelection = escapeHtml(pick.selection);
+  const safeMatchup = pick.matchup ? escapeHtml(pick.matchup) : null;
+  const safeGameTime = pick.gameTime ? escapeHtml(formatConfirmationDate(pick.gameTime)) : null;
+  return `
+      <div style="padding:16px;background:#111827;border:1px solid rgba(30,144,255,0.18);border-radius:8px">
+        <div style="font-weight:bold;color:#f8fafc">${safeSelection}</div>
+        ${safeMatchup ? `<div style="margin-top:5px;color:#cbd5e1;font-size:14px">${safeMatchup}</div>` : ""}
+        ${safeGameTime ? `<div style="margin-top:5px;color:#64748b;font-size:12px">${safeGameTime}</div>` : ""}
+      </div>`;
+}
+
+function renderCompactPickRow(pick: PickConfirmationItem): string {
+  const safeSelection = escapeHtml(pick.selection);
+  const safeOpponent = pick.opponent ? escapeHtml(pick.opponent) : null;
+  const safeKickoff = pick.gameTime ? escapeHtml(formatConfirmationKickoffTime(pick.gameTime)) : null;
+  const opponentLine = safeOpponent
+    ? `<span style="color:#94a3b8;font-size:14px"> · vs ${safeOpponent}</span>`
+    : "";
+  return `
+      <div style="padding:10px 12px;background:#111827;border:1px solid rgba(30,144,255,0.12);border-radius:6px">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse">
+          <tr>
+            <td style="vertical-align:baseline">
+              <span style="font-weight:600;color:#f8fafc">${safeSelection}</span>${opponentLine}
+            </td>
+            ${safeKickoff ? `<td style="vertical-align:baseline;text-align:right;white-space:nowrap;color:#64748b;font-size:12px;padding-left:12px">${safeKickoff}</td>` : ""}
+          </tr>
+        </table>
+      </div>`;
 }
 
 export function buildPicksConfirmationEmail(input: PicksConfirmationEmailInput): {
@@ -274,24 +347,22 @@ export function buildPicksConfirmationEmail(input: PicksConfirmationEmailInput):
   const safePoolName = escapeHtml(input.poolName);
   const safeConfirmationNumber = escapeHtml(input.confirmationNumber);
   const safeSubmittedAt = escapeHtml(formatConfirmationDate(input.submittedAt));
-  const pickRows = input.picks.map((pick) => {
-    const safeSelection = escapeHtml(pick.selection);
-    const safeMatchup = pick.matchup ? escapeHtml(pick.matchup) : null;
-    const safeGameTime = pick.gameTime ? escapeHtml(formatConfirmationDate(pick.gameTime)) : null;
-    return `
-      <div style="padding:16px;background:#111827;border:1px solid rgba(30,144,255,0.18);border-radius:8px">
-        <div style="font-weight:bold;color:#f8fafc">${safeSelection}</div>
-        ${safeMatchup ? `<div style="margin-top:5px;color:#cbd5e1;font-size:14px">${safeMatchup}</div>` : ""}
-        ${safeGameTime ? `<div style="margin-top:5px;color:#64748b;font-size:12px">${safeGameTime}</div>` : ""}
-      </div>`;
-  }).join("");
+  const layout = input.pickLayout ?? "default";
+  const pickCount = input.picks.length;
+  const slateDay = layout === "compact" ? compactSlateDayLabel(input.picks) : null;
+  const pickRows = input.picks.map((pick) => (
+    layout === "compact" ? renderCompactPickRow(pick) : renderDefaultPickRow(pick)
+  )).join("");
+  const pickIntro = layout === "compact" && pickCount > 1
+    ? `${pickCount} picks recorded${slateDay ? ` · ${escapeHtml(slateDay)}` : ""} · times ${escapeHtml("ET")}`
+    : null;
   const subject = `Your picks are confirmed for ${input.poolName}`;
   const html = `
     <div style="font-family:sans-serif;max-width:600px;margin:auto;background:#0a0e1a;color:#e2e8f0;padding:40px;border-radius:12px;border:1px solid rgba(30,144,255,0.2)">
       <h1 style="font-size:28px;letter-spacing:4px;color:#1e90ff;margin-bottom:8px">SURVIVOR SHARKS</h1>
       <p style="color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:2px;margin-bottom:28px">Picks confirmed</p>
-      <p>Hi ${safeUsername}, your latest picks for <strong>${safePoolName}</strong> were recorded.</p>
-      <div style="margin:22px 0;display:grid;gap:10px">${pickRows}</div>
+      <p>Hi ${safeUsername}, your latest picks for <strong>${safePoolName}</strong> were recorded.${pickIntro ? ` <span style="color:#94a3b8;font-size:14px">${pickIntro}.</span>` : ""}</p>
+      <div style="margin:22px 0;display:grid;gap:${layout === "compact" ? "6" : "10"}px">${pickRows}</div>
       <div style="padding-top:18px;border-top:1px solid rgba(148,163,184,0.18);font-size:12px;color:#94a3b8;line-height:1.7">
         <div><strong>Submitted:</strong> ${safeSubmittedAt}</div>
         <div><strong>Confirmation:</strong> ${safeConfirmationNumber}</div>

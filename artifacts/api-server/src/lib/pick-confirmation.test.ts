@@ -25,6 +25,34 @@ test("confirmation numbers are unique for every save", () => {
   assert.match(second, /^[0-9a-f-]{36}$/);
 });
 
+test("compact NFL layout uses short rows with opponent and kickoff time", () => {
+  const { html } = buildPicksConfirmationEmail({
+    toEmail: "player@example.com",
+    username: "Dom",
+    poolName: "NFL PICK-EMS",
+    confirmationNumber: "confirm-nfl",
+    submittedAt: new Date("2026-12-13T17:00:00Z"),
+    pickLayout: "compact",
+    picks: [
+      {
+        selection: "Chicago Bears",
+        opponent: "Miami Dolphins",
+        gameTime: "2026-12-13T18:00:00Z",
+      },
+      {
+        selection: "Denver Broncos",
+        opponent: "New York Jets",
+        gameTime: "2026-12-13T18:00:00Z",
+      },
+    ],
+  });
+  assert.match(html, /2 picks recorded/);
+  assert.match(html, /Chicago Bears/);
+  assert.match(html, /vs Miami Dolphins/);
+  assert.match(html, /Denver Broncos/);
+  assert.doesNotMatch(html, /Chicago Bears vs\. Miami Dolphins/);
+});
+
 test("generic confirmation template renders one or many normalized picks", () => {
   const { subject, html } = buildPicksConfirmationEmail({
     toEmail: "player@example.com",
@@ -69,7 +97,8 @@ test("football and three-way submissions normalize accurate matchup details", ()
     ),
     [{
       selection: "Toronto Sharks",
-      matchup: "Toronto Sharks vs. Buffalo Bills",
+      opponent: "Buffalo Bills",
+      matchup: null,
       gameTime: "2026-09-08T00:15:00Z",
     }],
   );

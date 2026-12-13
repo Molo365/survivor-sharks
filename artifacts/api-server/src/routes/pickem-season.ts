@@ -13,6 +13,7 @@ import {
   deliverPickConfirmation,
   insertPickConfirmation,
   makePickConfirmation,
+  teamPickConfirmationEmailLayout,
   type PickConfirmationTransaction,
   type ConfirmationGame,
 } from "../lib/pick-confirmation";
@@ -279,6 +280,7 @@ async function persistNflPickEmSeasonConfirmation(
       currentPicks.map((pick) => ({ ...pick, pickedTeamId: NFL_TEAM_INFO[pick.pickedTeamId]?.id ?? pick.pickedTeamId })),
       games,
     ),
+    pickLayout: teamPickConfirmationEmailLayout(pool.sport),
   });
   await insertPickConfirmation(tx, confirmation, {
     userId: user.id, poolId: pool.id, poolType: String(pool.poolType), sport: String(pool.sport), periodKey: `week:${week}`,
