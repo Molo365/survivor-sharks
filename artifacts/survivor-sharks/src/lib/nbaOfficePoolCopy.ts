@@ -26,3 +26,28 @@ export function nbaWeekendAtsLockAndVisibilityRules(): string[] {
     "You need a posted spread only on the games you pick; the full Fri–Sun schedule stays visible all weekend.",
   ];
 }
+
+export const NBA_MULTIPLIER_LINES_SENTENCE =
+  "You can only pick games that already have an ESPN money line. New lines can post anytime (including Sunday).";
+
+export const NBA_MULTIPLIER_BATCH_LOCK_SENTENCE =
+  "Submit in batches (up to 8 picks). Each batch locks permanently when you submit; you can add more batches on other lined games until each game tips off.";
+
+export const NBA_MULTIPLIER_VISIBILITY_SENTENCE =
+  "Other players cannot see your picks on a game until that game tips off.";
+
+export const NBA_MULTIPLIER_PICKS_HEADER_BLURB =
+  `Submit picks in batches (up to 8 total). Each batch locks permanently; add more when money lines post. ${NBA_MULTIPLIER_VISIBILITY_SENTENCE}`;
+
+export const NBA_MULTIPLIER_HOW_TO_BLURB =
+  `${NBA_MULTIPLIER_LINES_SENTENCE} ${NBA_MULTIPLIER_BATCH_LOCK_SENTENCE} ${NBA_MULTIPLIER_VISIBILITY_SENTENCE} Score confidence × locked decimal odds on winners. Highest weekend total wins; an exact tie splits the prize.`;
+
+export function nbaFastBreakMultiplierLockAndVisibilityRules(): string[] {
+  return [
+    NBA_MULTIPLIER_LINES_SENTENCE,
+    NBA_MULTIPLIER_BATCH_LOCK_SENTENCE,
+    NBA_WEEKEND_PICKS_OPEN_SENTENCE,
+    PLATFORM_TUESDAY_OPENS_SENTENCE,
+    NBA_MULTIPLIER_VISIBILITY_SENTENCE,
+  ];
+}

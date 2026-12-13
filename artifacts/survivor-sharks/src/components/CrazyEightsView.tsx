@@ -24,7 +24,11 @@ import {
 } from "@/components/CrazyEightsPeriodResults";
 import { tiebreakerStatLabel } from "@/lib/tiebreakerLabels";
 import { NHL_WEEKEND_SATURDAY_LOCK_SENTENCE } from "@/lib/nhlOfficePoolCopy";
-import { NBA_WEEKEND_SATURDAY_LOCK_SENTENCE } from "@/lib/nbaOfficePoolCopy";
+import {
+  NBA_MULTIPLIER_HOW_TO_BLURB,
+  NBA_MULTIPLIER_PICKS_HEADER_BLURB,
+  NBA_WEEKEND_SATURDAY_LOCK_SENTENCE,
+} from "@/lib/nbaOfficePoolCopy";
 import {
   TiebreakerFieldLabel,
   TiebreakerGuessDescription,
@@ -1447,7 +1451,7 @@ export function CrazyEightsView({
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             {isMultiplier
-              ? `Submit picks in batches (up to ${multiplierCardCap} total). Each batch locks permanently; unused confidence 1–${multiplierCardCap} can go on later games when lines post.`
+              ? NBA_MULTIPLIER_PICKS_HEADER_BLURB.replace("8", String(multiplierCardCap))
               : isWeekendSport
                 ? "Pick winners and assign confidence for this weekend's slate."
                 : `Select ${MAX_PICKS} game${MAX_PICKS === 1 ? "" : "s"}, pick a winner for each, and assign confidence points 1–${MAX_PICKS}.`}
@@ -1498,10 +1502,7 @@ export function CrazyEightsView({
             {`Points stack Mon–Sun and the weekly leader wins. Pick up to 8 games, choose a winner for each, and assign confidence 1–8 (each value once). ${NHL_WEEKEND_SATURDAY_LOCK_SENTENCE} Minimum 4 games required when available.`}
           </p>
         ) : isMultiplier ? (
-          <p>
-            Submit lined games anytime before tip-off — each submit locks permanently. Opponents see picks as they lock.
-            Score confidence × locked decimal odds on winners. Highest total wins; an exact tie splits the prize.
-          </p>
+          <p>{NBA_MULTIPLIER_HOW_TO_BLURB}</p>
         ) : isNba ? (
           <p>
             {`Pick up to 8 games from the Fri–Sun slate, choose a winner for each, and assign confidence 1–8 (each value once). ${NBA_WEEKEND_SATURDAY_LOCK_SENTENCE} Minimum 4 games required when available.`}
