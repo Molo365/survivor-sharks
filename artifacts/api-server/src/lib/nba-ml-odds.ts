@@ -2,8 +2,7 @@ import { db } from "@workspace/db";
 import { pickemGameMoneylinesTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { parseEspnNbaMoneylines, type NbaMoneylinePair } from "./nba-ml-odds-parse";
-
-const ESPN_NBA_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
 
 async function fetchEspnNbaMoneylines(
   gameId: string,
@@ -11,7 +10,8 @@ async function fetchEspnNbaMoneylines(
   awayTeamId: string,
 ): Promise<NbaMoneylinePair | null> {
   try {
-    const res = await fetch(`${ESPN_NBA_SUMMARY}?event=${encodeURIComponent(gameId)}`, {
+    const url = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(gameId)}`;
+    const res = await espnHttpFetch(url, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
