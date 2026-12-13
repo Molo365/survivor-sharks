@@ -112,10 +112,11 @@ import {
 } from "../lib/nhl-slate-reveal";
 import {
   isNbaWeekendOfficePool,
-  nbaSaturdaySixPmLockActive,
+  NBA_ATS_PREGAME_LOCK_MS,
   nbaWeekendPoolGameSubmissionLocked,
   nbaWeekendPoolOpponentPickRevealed,
   nbaWeekendPoolTiebreakerGuessRevealed,
+  nbaWeekendSlateLastKickoffMs,
 } from "../lib/nba-slate-reveal";
 import { toTiebreakerMatchupPayload, type TiebreakerMatchupPayload } from "../lib/tiebreaker-matchup";
 import { loadNbaAtsSpreads } from "../lib/nba-ats-spreads";
@@ -579,11 +580,13 @@ router.get("/games", requireAuth, async (req, res) => {
     : isLiveNhlWeeklyPickemPool(pool) && liveNhlWeekendStartIsos.length > 0
       ? nhlSaturdaySevenPmLockActive(liveNhlWeekendStartIsos, undefined, liveNhlSaturdayEt)
     : isAts && !pool.sandboxMode && games.length > 0
-      ? nbaSaturdaySixPmLockActive(
-          games.map((g) => g.date),
-          undefined,
-          getNbaAtsSlateBoundsForPool(pool, pool.currentWeek).days[1] ?? null,
-        )
+      ? games.every((g) =>
+        isPickemSubmissionLocked(
+          pool,
+          g.date,
+          liveNbaAtsWeekendStartIsos,
+          liveNbaAtsSaturdayEt,
+        ))
     : isPastDate || (games.length > 0 && games.some((g) => isGameLocked(g.date)));
 
   // Format the label from the requested date (not always "today")
@@ -1665,13 +1668,14 @@ router.patch("/tiebreaker", requireAuth, async (req, res) => {
   }
 
   if (isNbaAtsPool && !pool.sandboxMode) {
-    const { espnDates, days } = getNbaAtsSlateBoundsForPool(pool, pool.currentWeek);
+    const { espnDates } = getNbaAtsSlateBoundsForPool(pool, pool.currentWeek);
     const results = await Promise.all(espnDates.map((d) => fetchGamesForDate("nba", d)));
     const weekendGames = results.flat();
-    const saturdayEt = days[1] ?? null;
-    if (nbaSaturdaySixPmLockActive(weekendGames.map((g) => g.date), undefined, saturdayEt)) {
+    const slateIsos = weekendGames.map((g) => g.date);
+    const lastKickoff = nbaWeekendSlateLastKickoffMs(slateIsos);
+    if (lastKickoff != null && Date.now() >= lastKickoff - NBA_ATS_PREGAME_LOCK_MS) {
       res.status(423).json({
-        error: "Tiebreaker guesses are locked — the pool locked Saturday at 6:00 PM ET.",
+        error: "Tiebreaker guesses are locked — the last game of the weekend is about to tip off.",
       });
       return;
     }

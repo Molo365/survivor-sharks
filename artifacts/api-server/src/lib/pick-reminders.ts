@@ -14,6 +14,7 @@ import {
   crazyEightsRequiredPickCount,
   resolveCrazyEightsPickemPeriod,
   resolveCrazyEightsReminderDeadline,
+  type CrazyEightsPickemPeriod,
 } from "./crazy-eights-reminder";
 import { isCrazyEightsFamilyPoolType, isFastBreakMultiplierPool } from "./fast-break-pool";
 import { MULTIPLIER_MAX_PICKS } from "./crazy-eights-multiplier-submit";
@@ -21,8 +22,8 @@ import { runMultiplierLinesReadyNotifications } from "./nba-multiplier-lines-not
 import { runNbaMultiplierSundayIncompleteReminders } from "./nba-multiplier-sunday-incomplete-remind";
 import { isNbaAtsPool } from "./nba-ats-period";
 import {
+  fetchNbaWeekendSlateGames,
   nbaWeekendPickRemindersUnblocked,
-  resolveNbaAtsReminderDeadline,
   resolveNbaWeekendFirstKickoffReminderResolution,
 } from "./nba-weekend-pick-reminders";
 import { calendarSurvivorPickRemindersUnblocked } from "./calendar-survivor-platform-promotion";
@@ -408,11 +409,32 @@ export async function resolveReminderDeadline(pool: typeof poolsTable.$inferSele
     };
   }
   if (isNbaAtsPool(pool)) {
-    const resolved = await resolveNbaAtsReminderDeadline(pool);
-    return resolved && {
-      deadline: resolved.deadline,
-      periodKey: resolved.periodKey,
-      context: { period: resolved.period },
+    const { games, weekStart, weekEnd } = await fetchNbaWeekendSlateGames(pool);
+    if (games.length === 0) return null;
+    const gameIds = new Set(games.map((g) => g.id));
+    const period: CrazyEightsPickemPeriod = {
+      kind: "week",
+      games,
+      gameIds,
+      confidenceRequired: false,
+    };
+    const timing = reminderTimingFromGames({
+      kind: "pickem",
+      start: weekStart,
+      end: weekEnd,
+      week: pool.currentWeek,
+      games,
+    });
+    if (!timing) return null;
+    return {
+      ...timing,
+      context: {
+        period,
+        perGame: {
+          games: games.map((g) => ({ id: g.id, date: g.date })),
+          lockOffsetMs: 5 * MINUTE,
+        },
+      },
     };
   }
   const period = await resolvePickemPeriod(pool);
@@ -507,7 +529,7 @@ async function poolReminderResolutions(
 ): Promise<ReminderResolution[]> {
   const primary = await (resolver ?? resolveReminderDeadline)(pool);
   const resolutions = primary ? [primary] : [];
-  if (usesNbaWeekendSaturdayOfficeLockReminders(pool)) {
+  if (usesNbaWeekendSaturdayOfficeLockReminders(pool) || isNbaAtsPool(pool)) {
     const firstTip = await resolveNbaWeekendFirstKickoffReminderResolution(pool);
     if (firstTip) {
       resolutions.push({
