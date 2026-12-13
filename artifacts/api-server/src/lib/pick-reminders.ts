@@ -18,6 +18,7 @@ import {
 import { isCrazyEightsFamilyPoolType, isFastBreakMultiplierPool } from "./fast-break-pool";
 import { MULTIPLIER_MAX_PICKS } from "./crazy-eights-multiplier-submit";
 import { runMultiplierLinesReadyNotifications } from "./nba-multiplier-lines-notify";
+import { runNbaMultiplierSundayIncompleteReminders } from "./nba-multiplier-sunday-incomplete-remind";
 import { isNbaAtsPool } from "./nba-ats-period";
 import {
   nbaWeekendPickRemindersUnblocked,
@@ -620,10 +621,19 @@ async function runPickRemindersLocked(options: { now?: Date; sender?: typeof sen
   if (lines.poolsBumped > 0 || lines.sent > 0) {
     logger.info(lines, "Multiplier lines notify pass complete");
   }
+  const sundayIncomplete = await runNbaMultiplierSundayIncompleteReminders({
+    now,
+    appUrl,
+    poolIds: options.poolIds,
+    includeSandbox: options.includeSandbox,
+  });
+  if (sundayIncomplete.poolsNotified > 0 || sundayIncomplete.sent > 0) {
+    logger.info(sundayIncomplete, "Multiplier Sunday incomplete reminder pass complete");
+  }
   return {
-    claimed: claimed + lines.claimed,
-    sent: sent + lines.sent,
-    failed: failed + lines.failed,
+    claimed: claimed + lines.claimed + sundayIncomplete.claimed,
+    sent: sent + lines.sent + sundayIncomplete.sent,
+    failed: failed + lines.failed + sundayIncomplete.failed,
   };
 }
 
