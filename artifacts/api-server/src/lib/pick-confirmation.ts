@@ -1,6 +1,7 @@
 import {
   createPickConfirmationNumber,
   sendPicksConfirmationEmail,
+  type PickConfirmationEmailLayout,
   type PickConfirmationItem,
   type PicksConfirmationEmailInput,
 } from "./mailer";
@@ -130,6 +131,12 @@ export function isThreeWayPickConfirmationSport(sport: string): boolean {
   return sport === "worldcup" || sport === "intl";
 }
 
+export function teamPickConfirmationEmailLayout(sport: string, opts?: { isAts?: boolean }): PickConfirmationEmailLayout {
+  if (opts?.isAts) return "default";
+  if (sport === "nfl") return "compact";
+  return "default";
+}
+
 export function buildTeamPickConfirmationItems(
   picks: SubmittedConfirmationPick[],
   games: ConfirmationGame[],
@@ -145,17 +152,26 @@ export function buildTeamPickConfirmationItems(
         ? game.awayTeam.displayName
         : pick.pickedTeamName;
     const customLabel = pick.pickedTeamName?.trim();
-    const selection = customLabel && (pickedIsHome || pickedIsAway) && /[+-]\d/.test(customLabel)
-      ? customLabel
-      : teamDisplay;
+    const usesSpreadLabel = Boolean(
+      customLabel && (pickedIsHome || pickedIsAway) && /[+-]\d/.test(customLabel),
+    );
+    const selection = usesSpreadLabel ? customLabel! : teamDisplay;
     const opponent = pickedIsHome
       ? game?.awayTeam.displayName
       : pickedIsAway
         ? game?.homeTeam.displayName
         : null;
+    if (usesSpreadLabel) {
+      return {
+        selection,
+        matchup: opponent ? `${selection} vs. ${opponent}` : null,
+        gameTime: game?.date ?? null,
+      };
+    }
     return {
       selection,
-      matchup: opponent ? `${selection} vs. ${opponent}` : null,
+      opponent: opponent ?? null,
+      matchup: null,
       gameTime: game?.date ?? null,
     };
   });
@@ -273,6 +289,7 @@ export async function persistTeamPickemWeekConfirmation(
     username: user.username,
     poolName: pool.name,
     picks: buildTeamPickConfirmationItems(submittedPicks, input.games),
+    pickLayout: teamPickConfirmationEmailLayout(pool.sport),
   });
   await insertPickConfirmation(tx, confirmation, {
     userId: user.id,
