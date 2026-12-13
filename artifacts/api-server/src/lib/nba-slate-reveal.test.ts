@@ -28,6 +28,17 @@ describe("nba-slate-reveal", () => {
       }),
       true,
     );
+    assert.equal(
+      nbaWeekendPoolGameSubmissionLocked({
+        pool,
+        gameStartIso: sun,
+        slateGameStartIsos: slate,
+        slateSundayEt: "2026-01-11",
+        gameHasSpread: true,
+        nowMs: new Date("2026-01-11T15:00:00.000Z").getTime(),
+      }),
+      false,
+    );
   });
 
   it("reveals opponent picks and tiebreaker guesses at pool lock", () => {

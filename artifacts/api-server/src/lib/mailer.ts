@@ -467,6 +467,49 @@ export type NbaMultiplierSundayIncompleteEmailInput = {
   slateGameCount: number;
 };
 
+export type NbaAtsSundayIncompleteEmailInput = {
+  pickedCount: number;
+  pickCap: number;
+  spreadsReadyCount: number;
+  slateGameCount: number;
+};
+
+export async function sendNbaAtsSundayIncompleteEmail(
+  toEmail: string,
+  poolName: string,
+  picksUrl: string,
+  input: NbaAtsSundayIncompleteEmailInput,
+): Promise<string | null> {
+  const transport = createTransport();
+  const safePoolName = escapeHtml(poolName);
+  const safeUrl = escapeHtml(picksUrl);
+  const { pickedCount, pickCap, spreadsReadyCount } = input;
+  const remaining = Math.max(0, pickCap - pickedCount);
+  const subject = `Sunday reminder: ${remaining} spread pick${remaining === 1 ? "" : "s"} left (${poolName})`;
+
+  const html = `
+    <div style="font-family:sans-serif;max-width:500px;margin:auto;background:#0a0e1a;color:#e2e8f0;padding:40px;border-radius:12px">
+      <h1 style="font-size:28px;letter-spacing:4px;color:#1e90ff">SURVIVOR SHARKS</h1>
+      <p><strong>Last day of the NBA weekend slate.</strong> Finish your against-the-spread picks while Sunday games are still open.</p>
+      <p>You have <strong>${pickedCount} of ${pickCap}</strong> spread picks in <strong>${safePoolName}</strong>. Sunday games lock at tip-off.</p>
+      ${spreadsReadyCount > 0 ? `<p><strong>${spreadsReadyCount}</strong> games on the slate currently have spread lines.</p>` : ""}
+      <a href="${safeUrl}" style="display:inline-block;padding:14px 32px;background:#1e90ff;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">MAKE PICKS</a>
+      <p style="margin-top:24px;font-size:11px;color:#64748b;word-break:break-all">${safeUrl}</p>
+    </div>`;
+
+  if (resend) {
+    const { data, error } = await resend.emails.send({ from: RESEND_FROM, to: toEmail, subject, html });
+    if (error) throw new Error(`Resend NBA ATS Sunday incomplete email failed: ${error.message}`);
+    return data?.id ?? null;
+  }
+  if (transport) {
+    const result = await transport.sendMail({ from: SMTP_FROM, to: toEmail, subject, html });
+    return result.messageId ?? null;
+  }
+  console.log(`\n====== NBA ATS SUNDAY INCOMPLETE (no email provider configured) ======\nTo: ${toEmail}\nPool: ${poolName}\nPicks: ${pickedCount}/${pickCap}\nURL: ${picksUrl}\n=======================================================================\n`);
+  return null;
+}
+
 export async function sendNbaMultiplierSundayIncompleteEmail(
   toEmail: string,
   poolName: string,

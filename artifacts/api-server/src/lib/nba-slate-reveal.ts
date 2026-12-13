@@ -44,11 +44,25 @@ const NBA_ATS_PREGAME_LOCK_MS = 5 * 60 * 1000;
 /**
  * Pick submission for NBA ATS: locks at tip (5-minute pregame) or Saturday 6 PM for unstarted games.
  */
+function nbaGameKickoffEtYmd(gameStartIso: string): string | null {
+  const kickoff = new Date(gameStartIso);
+  if (Number.isNaN(kickoff.getTime())) return null;
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(kickoff);
+}
+
 export function nbaWeekendPoolGameSubmissionLocked(opts: {
   pool: { sport: string; poolType: string; sandboxMode?: boolean | null };
   gameStartIso: string;
   slateGameStartIsos: string[];
   saturdayEtFallback?: string | null;
+  /** Closing Sunday (ET) of the Fri–Sun slate — enables late spread picks on Sunday games. */
+  slateSundayEt?: string | null;
+  gameHasSpread?: boolean;
   nowMs?: number;
 }): boolean {
   if (opts.pool.sandboxMode) return false;
@@ -59,11 +73,21 @@ export function nbaWeekendPoolGameSubmissionLocked(opts: {
   const kickoff = new Date(opts.gameStartIso).getTime();
   if (!Number.isFinite(kickoff)) return false;
   if (now >= kickoff - NBA_ATS_PREGAME_LOCK_MS) return true;
-  return nbaSaturdaySixPmLockActive(
+  const saturdayLock = nbaSaturdaySixPmLockActive(
     opts.slateGameStartIsos,
     now,
     opts.saturdayEtFallback,
   );
+  if (!saturdayLock) return false;
+  const sundayEt = opts.slateSundayEt ?? null;
+  if (
+    opts.gameHasSpread
+    && sundayEt
+    && nbaGameKickoffEtYmd(opts.gameStartIso) === sundayEt
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function nbaWeekendPoolPeriodLocked(

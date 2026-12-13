@@ -161,6 +161,7 @@ function isPickemSubmissionLocked(
   gameStartIso: string,
   slateGameStartIsos: string[],
   weekendAnchorEtFallback?: string | null,
+  nbaAtsOpts?: { gameHasSpread?: boolean; slateSundayEt?: string | null },
 ): boolean {
   if (pool.sandboxMode) return false;
   if (isLiveNhlWeeklyPickemPool(pool)) {
@@ -177,6 +178,8 @@ function isPickemSubmissionLocked(
       gameStartIso,
       slateGameStartIsos,
       saturdayEtFallback: weekendAnchorEtFallback,
+      slateSundayEt: nbaAtsOpts?.slateSundayEt ?? null,
+      gameHasSpread: nbaAtsOpts?.gameHasSpread ?? false,
     });
   }
   return isGameLocked(gameStartIso);
@@ -489,11 +492,13 @@ router.get("/games", requireAuth, async (req, res) => {
 
   let liveNbaAtsWeekendStartIsos: string[] = [];
   let liveNbaAtsSaturdayEt: string | null = null;
+  let liveNbaAtsSundayEt: string | null = null;
   if (isLiveNbaAtsPool(pool) && isAts) {
     const { espnDates, days } = getNbaAtsSlateBoundsForPool(pool, pool.currentWeek);
     const weekendGames = (await Promise.all(espnDates.map((d) => fetchGamesForDate("nba", d)))).flat();
     liveNbaAtsWeekendStartIsos = weekendGames.map((g) => g.date);
     liveNbaAtsSaturdayEt = days[1] ?? null;
+    liveNbaAtsSundayEt = days.at(-1) ?? null;
   }
   const liveWeekendSlateIsos =
     liveNhlWeekendStartIsos.length > 0 ? liveNhlWeekendStartIsos : liveNbaAtsWeekendStartIsos;
@@ -505,7 +510,18 @@ router.get("/games", requireAuth, async (req, res) => {
     // In sandbox mode: locked iff the game has been graded (score exists). Otherwise always unlocked.
     const locked = isSandboxWeekly
       ? sbScore != null
-      : isPickemSubmissionLocked(pool, g.date, liveWeekendSlateIsos, liveWeekendAnchorEt);
+      : isPickemSubmissionLocked(
+        pool,
+        g.date,
+        liveWeekendSlateIsos,
+        liveWeekendAnchorEt,
+        isLiveNbaAtsPool(pool) && isAts
+          ? {
+            gameHasSpread: atsSpreadByGameId.has(g.id),
+            slateSundayEt: liveNbaAtsSundayEt,
+          }
+          : undefined,
+      );
     const base = {
       id: g.id,
       startTime: g.date,
@@ -1302,6 +1318,23 @@ router.post("/picks", requireAuth, async (req, res) => {
   const invalidPickIds: string[] = [];
   const mismatchedGameDateIds: string[] = [];
 
+  const atsBoundsForLock = isLiveNbaAts
+    ? getNbaAtsSlateBoundsForPool(pool, pool.currentWeek)
+    : null;
+  const atsSpreadIdsForLock = isLiveNbaAts && atsBoundsForLock
+    ? new Set(
+      (await loadNbaAtsSpreads({
+        poolId,
+        week: pool.currentWeek,
+        games: [...confirmationGameMap.entries()].map(([id, g]) => ({
+          id,
+          homeTeamId: g.homeTeam.id,
+          awayTeamId: g.awayTeam.id,
+        })),
+      })).keys(),
+    )
+    : null;
+
   for (const pick of picks) {
     const game = gameMap.get(pick.gameId);
     if (!game) {
@@ -1317,8 +1350,14 @@ router.post("/picks", requireAuth, async (req, res) => {
         isLiveNhlWeekly
           ? getNhlWeekBounds(pool.createdAt, pool.currentWeek, pool.initialPeriodStart).days[0] ?? null
           : isLiveNbaAts
-            ? getNbaAtsSlateBoundsForPool(pool, pool.currentWeek).days[1] ?? null
+            ? atsBoundsForLock?.days[1] ?? null
             : undefined,
+        isLiveNbaAts && atsBoundsForLock
+          ? {
+            gameHasSpread: atsSpreadIdsForLock?.has(pick.gameId) ?? false,
+            slateSundayEt: atsBoundsForLock.days.at(-1) ?? null,
+          }
+          : undefined,
       )
     ) {
       // Sandbox mode: never lock picks regardless of game start time
