@@ -51,6 +51,24 @@ describe("crazyEightsGridPickRevealed — NBA fast break multiplier", () => {
     assert.equal(revealed, true);
   });
 
+  it("does not bulk-reveal Sunday picks after Saturday 6 PM lock", () => {
+    const sunFuture: EspnGame = {
+      ...FUTURE_GAME,
+      id: "g-sun",
+      date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    };
+    const revealed = crazyEightsGridPickRevealed({
+      isOwnPick: false,
+      sandboxMode: false,
+      result: "pending",
+      game: sunFuture,
+      poolType: "fast_break_multiplier",
+      nbaWeekendSlateIsos: [FUTURE_GAME.date, sunFuture.date],
+      nbaSaturdayEt: "2025-12-13",
+    });
+    assert.equal(revealed, false);
+  });
+
   it("always shows your own picks", () => {
     assert.equal(
       crazyEightsGridPickRevealed({

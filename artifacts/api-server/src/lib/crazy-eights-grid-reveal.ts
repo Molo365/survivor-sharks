@@ -35,6 +35,11 @@ export function crazyEightsGridPickRevealed(opts: {
     });
   }
   if (opts.nbaWeekendSlateIsos?.length) {
+    const isFastBreakMultiplier = opts.poolType === "fast_break_multiplier";
+    // Multiplier: opponent picks reveal at tip-off only (late NBA lines; no Sat 6 PM bulk reveal).
+    if (isFastBreakMultiplier) {
+      return new Date(opts.game.date).getTime() <= Date.now();
+    }
     if (nbaSaturdaySixPmLockActive(opts.nbaWeekendSlateIsos, undefined, opts.nbaSaturdayEt ?? null)) {
       return true;
     }
