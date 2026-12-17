@@ -924,9 +924,16 @@ export default function CreatePool() {
       if (!res.ok) return { count: 0, sufficient: true } as { count: number; sufficient: boolean };
       return res.json() as Promise<{ count: number; sufficient: boolean }>;
     },
-    enabled: isMlbCrazyEights,
+    enabled: isMlbCrazyEights && !(isAdminUser && watchedSandboxMode),
     staleTime: 2 * 60 * 1000,
   });
+
+  const mlbHighHeatBlockedByLiveSlate =
+    isMlbCrazyEights
+    && !(isAdminUser && watchedSandboxMode)
+    && !mlbCheckLoading
+    && mlbCheck
+    && !mlbCheck.sufficient;
 
   // Weekly slate game-count check for non-MLB pool types that pick from a weekly/weekend slate.
   // MLB crazy_8s is handled separately via mlbCheck above.
@@ -3193,7 +3200,16 @@ export default function CreatePool() {
                     </div>
                   )}
 
-                  {isMlbCrazyEights && !mlbCheckLoading && mlbCheck && !mlbCheck.sufficient ? (
+                  {isAdminUser && watchedSandboxMode && isMlbCrazyEights && (
+                    <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/5 px-4 py-3 flex items-start gap-3">
+                      <Zap className="w-4 h-4 text-yellow-400 shrink-0 mt-0.5" />
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        Sandbox mode uses the anchored 2025 MLB schedule for testing — today&apos;s live game count is ignored.
+                      </p>
+                    </div>
+                  )}
+
+                  {mlbHighHeatBlockedByLiveSlate ? (
                     <div className="rounded-xl border border-orange-500/30 bg-orange-500/5 px-5 py-6 text-center space-y-2">
                       <div className="text-4xl">🎱</div>
                       <p className="font-semibold text-sm text-foreground">Not Enough Games Today</p>
@@ -3205,7 +3221,7 @@ export default function CreatePool() {
                     <Button
                       type="submit"
                       className="w-full font-bebas text-xl tracking-widest h-14"
-                      disabled={createPool.isPending || (isMlbCrazyEights && mlbCheckLoading)}
+                      disabled={createPool.isPending || (isMlbCrazyEights && mlbCheckLoading && !(isAdminUser && watchedSandboxMode))}
                       data-testid="button-submit-create-pool"
                     >
                       {createPool.isPending
