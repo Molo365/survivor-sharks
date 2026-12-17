@@ -1300,7 +1300,7 @@ export default function CreatePool() {
           ...(prizeStructure.length > 0 && { prizeStructure }),
           ...((values.poolType === "nfl_confidence" || values.poolType === "nfl_confidence_weekly" || values.poolType === "pickem_season" || values.poolType === "nba_ats" ||
             values.poolType === "mlb_bracket" ||
-            (values.sport === PoolInputSport.mlb && values.poolType === "pickem") ||
+            (values.sport === PoolInputSport.mlb && (values.poolType === "pickem" || values.poolType === "crazy_8s")) ||
             (values.sport === PoolInputSport.nhl && values.poolType === "season") ||
             (values.sport === PoolInputSport.nba && values.poolType === "season") ||
             (values.sport === PoolInputSport.nba && (values.poolType === "crazy_8s" || values.poolType === "fast_break_multiplier"))) && { sandboxMode: values.sandboxMode }),
@@ -2119,7 +2119,7 @@ export default function CreatePool() {
 
                       {/* ── Sandbox Mode — supported testable pool types ── */}
                       {isAdmin && ((selectedType === "nfl_confidence" || selectedType === "nfl_confidence_weekly" || selectedType === "pickem_season" || selectedType === "nba_ats" || selectedType === "mlb_bracket") ||
-                        (selectedSport === PoolInputSport.mlb && selectedType === "pickem") ||
+                        (selectedSport === PoolInputSport.mlb && (selectedType === "pickem" || selectedType === "crazy_8s")) ||
                         (selectedSport === PoolInputSport.nhl && selectedType === "season") ||
                         (selectedSport === PoolInputSport.nba && selectedType === "season") ||
                         (selectedSport === PoolInputSport.nba && (selectedType === "crazy_8s" || selectedType === "fast_break_multiplier"))) && (
@@ -2138,8 +2138,10 @@ export default function CreatePool() {
                                     <FormDescription className="text-xs mt-0.5">
                                       {selectedType === "mlb_bracket"
                                         ? "Use a complete synthetic 12-team playoff field and simulate the postseason immediately."
-                                        : selectedSport === PoolInputSport.mlb && selectedType === "pickem"
-                                          ? "Use the real 2025 MLB schedule (opening week anchor) for testing — load weeks and simulate grading from commissioner tools."
+                                        : selectedSport === PoolInputSport.mlb
+                                          ? selectedType === "pickem"
+                                            ? "Use the real 2025 MLB schedule (opening week anchor) for testing — load weeks and simulate grading from commissioner tools."
+                                            : "Use the real 2025 MLB schedule for High Heat testing — load weeks and simulate grading from commissioner tools."
                                         : selectedSport === PoolInputSport.nhl
                                         ? "Use the real 2025-26 NHL schedule for testing — weeks load via Live Week, scores simulated."
                                         : selectedSport === PoolInputSport.nba

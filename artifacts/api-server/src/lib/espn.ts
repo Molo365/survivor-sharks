@@ -572,6 +572,16 @@ export function getMlbProcessingTrigger(poolCreatedAt: Date, weekNumber: number)
 // MLB sandbox pools use this instead of pool.createdAt so "Week 1" always maps to real opening-week games.
 export const MLB_SANDBOX_ANCHOR = new Date("2025-03-24T16:00:00Z");
 
+/** Maps a calendar ET day in the pool UI to the same weekday in an anchored MLB sandbox week. */
+export function mapCalendarEtToMlbSandboxDay(calendarEt: string, sandboxWeek: number): string {
+  const [ry2, rm2, rd2] = calendarEt.split("-").map(Number);
+  const dow = new Date(Date.UTC(ry2, rm2 - 1, rd2)).getUTCDay();
+  const mondayOffset = dow === 0 ? 6 : dow - 1;
+  const anchorBounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, sandboxWeek);
+  const sandboxDayDate = new Date(anchorBounds.weekStart.getTime() + mondayOffset * 24 * 60 * 60 * 1000);
+  return sandboxDayDate.toISOString().slice(0, 10);
+}
+
 // ---------------------------------------------------------------------------
 // NHL week utilities (mirrors MLB — Mon-Sun calendar anchored to pool.createdAt)
 // ---------------------------------------------------------------------------
