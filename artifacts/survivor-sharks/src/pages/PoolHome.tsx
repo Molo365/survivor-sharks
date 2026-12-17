@@ -106,6 +106,11 @@ export default function PoolHome() {
   const isCrazyEights =
     (pool?.poolType as string) === "crazy_8s"
     || (pool?.poolType as string) === "fast_break_multiplier";
+  const isMlbHighHeatWeekly = Boolean(
+    pool?.sport === "mlb"
+    && (pool?.poolType as string) === "crazy_8s"
+    && (pool as { pickFrequency?: string }).pickFrequency === "weekly",
+  );
   const isNflConfidence = (pool?.poolType as string) === "nfl_confidence";
   const isNflConfidenceWeekly = (pool?.poolType as string) === "nfl_confidence_weekly";
   const isPickEmSeason = (pool?.poolType as string) === "pickem_season";
@@ -121,7 +126,7 @@ export default function PoolHome() {
   );
   const { data: survivorSchedule } = useGetPoolSchedule(poolId, {
     query: {
-      enabled: Boolean(poolId && (isSurvivorSeasonPool || isNflOfficeSchedulePool)),
+      enabled: Boolean(poolId && (isSurvivorSeasonPool || isNflOfficeSchedulePool || isMlbHighHeatWeekly)),
       queryKey: getGetPoolScheduleQueryKey(poolId),
       staleTime: 60_000,
     },
@@ -471,7 +476,9 @@ export default function PoolHome() {
                         <Activity className="w-4 h-4" />
                         {isSurvivorSeasonPool && survivorSchedule?.weekLabel
                           ? survivorSchedule.weekLabel
-                          : `Wk ${pool.currentWeek}`}
+                          : isMlbHighHeatWeekly && survivorSchedule?.weekLabel
+                            ? survivorSchedule.weekLabel
+                            : `Wk ${pool.currentWeek}`}
                       </span>
                       {survivorNextPeriodOpensAt && (
                         <span className="text-[10px] font-normal text-muted-foreground leading-tight">
@@ -603,6 +610,7 @@ export default function PoolHome() {
                   isRecurring: pool.isRecurring,
                   sandboxMode: (pool as any).sandboxMode ?? false,
                   pickFrequency: (pool as any).pickFrequency,
+                  currentWeek: pool.currentWeek,
                 }}
                 userId={user?.id}
                 isCommissioner={isCommissioner}

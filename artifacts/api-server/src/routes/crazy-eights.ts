@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { pickemPicksTable, poolsTable, entriesTable, usersTable, sandboxGameScoresTable, crazyEightsPeriodResultsTable } from "@workspace/db";
-import { eq, and, sql, inArray, gte, lte, desc } from "drizzle-orm";
+import { eq, and, or, sql, inArray, gte, lte, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import {
   fetchGamesForDate,
@@ -1056,12 +1056,20 @@ router.get("/picks", requireAuth, async (req, res) => {
   // MLB (sandbox: hydrate from anchor week — same games as slate/submit, not live today)
   const isSandboxMlbPicks = pool.sandboxMode === true;
   const todayEt = getTodayEtDate();
+  const mlbSandboxDayEt = isSandboxMlbPicks
+    ? mapCalendarEtToMlbSandboxDay(todayEt, pool.currentWeek)
+    : todayEt;
 
   const picks = await db.select().from(pickemPicksTable).where(
     and(
       eq(pickemPicksTable.poolId, poolId),
       eq(pickemPicksTable.userId, userId),
-      eq(pickemPicksTable.gameDate, todayEt),
+      isSandboxMlbPicks
+        ? or(
+          eq(pickemPicksTable.gameDate, mlbSandboxDayEt),
+          eq(pickemPicksTable.gameDate, todayEt),
+        )
+        : eq(pickemPicksTable.gameDate, todayEt),
     ),
   );
 
@@ -1758,6 +1766,7 @@ router.post("/picks", requireAuth, async (req, res) => {
   const mlbFetchDay = isSandbox
     ? mapCalendarEtToMlbSandboxDay(todayEt, pool.currentWeek)
     : todayEt;
+  const mlbPickGameDate = mlbFetchDay;
   const games = await fetchGamesForDate("mlb", mlbFetchDay.replace(/-/g, ""));
   const gameMap = new Map(games.map((g) => [g.id, g]));
 
@@ -1815,7 +1824,12 @@ router.post("/picks", requireAuth, async (req, res) => {
       .where(and(
         eq(pickemPicksTable.poolId, poolId),
         eq(pickemPicksTable.userId, userId),
-        eq(pickemPicksTable.gameDate, todayEt),
+        isSandbox
+          ? or(
+            eq(pickemPicksTable.gameDate, mlbPickGameDate),
+            eq(pickemPicksTable.gameDate, todayEt),
+          )
+          : eq(pickemPicksTable.gameDate, todayEt),
       ))
       .limit(1);
     if (decideCrazyEightsSubmission({ sandbox: isSandbox, existingPickCount: existingPicks.length }) === "refuse") {
@@ -1831,7 +1845,7 @@ router.post("/picks", requireAuth, async (req, res) => {
           poolId,
           userId,
           gameId: pick.gameId,
-          gameDate: todayEt,
+          gameDate: mlbPickGameDate,
           week: pool.currentWeek,
           pickedTeamId: teamLabel,
           pickedTeamName: pick.pickedTeamName || teamLabel,
@@ -1871,7 +1885,7 @@ router.post("/picks", requireAuth, async (req, res) => {
         .where(and(
           eq(pickemPicksTable.poolId, poolId),
           eq(pickemPicksTable.userId, userId),
-          eq(pickemPicksTable.gameDate, todayEt),
+          eq(pickemPicksTable.gameDate, mlbPickGameDate),
         ));
       const confirmationGames = games.map((game) => ({
         id: game.id,
@@ -2216,12 +2230,47 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
   const todayEt = getTodayEtDate();
   const startsAt = getMlbWeeklyInitialPeriodStart(pool);
   const poolNotStarted = isMlbWeeklyPreStart(pool);
-  const weekOf = String(req.query.weekOf || (poolNotStarted ? startsAt : todayEt));
-  const { weekStart, weekEnd, weekLabel } = getWeekBoundsFromDate(weekOf);
-  const isCurrentWeek = todayEt >= weekStart && todayEt <= weekEnd;
+  const isSandboxMlbBoard = pool.sandboxMode === true;
+
+  let weekStart: string;
+  let weekEnd: string;
+  let weekLabel: string;
+  let isCurrentWeek: boolean;
+  let boardWeekNumber: number;
+
+  if (isSandboxMlbBoard) {
+    const maxWeek = Math.max(1, pool.currentWeek);
+    const requested = parseInt(String(req.query.weekNumber ?? ""), 10);
+    boardWeekNumber = Number.isFinite(requested) && requested >= 1 && requested <= maxWeek
+      ? requested
+      : pool.currentWeek;
+    const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, boardWeekNumber);
+    weekStart = bounds.days[0]!;
+    weekEnd = bounds.days[6]!;
+    weekLabel = `${bounds.weekLabel} — Sandbox`;
+    isCurrentWeek = boardWeekNumber === pool.currentWeek;
+  } else {
+    const weekOf = String(req.query.weekOf || (poolNotStarted ? startsAt : todayEt));
+    const bounds = getWeekBoundsFromDate(weekOf);
+    weekStart = bounds.weekStart;
+    weekEnd = bounds.weekEnd;
+    weekLabel = bounds.weekLabel;
+    isCurrentWeek = todayEt >= weekStart && todayEt <= weekEnd;
+    boardWeekNumber = pool.currentWeek;
+  }
+
   if (poolNotStarted) {
     res.json({ poolNotStarted: true, startsAt, weekStart, weekEnd, weekLabel, isCurrentWeek: false, players: [] });
     return;
+  }
+
+  let sandboxGameDateById = new Map<string, string>();
+  if (isSandboxMlbBoard) {
+    const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, boardWeekNumber);
+    const weekGames = await fetchMlbWeekGames(bounds.espnDates);
+    for (const g of weekGames) {
+      sandboxGameDateById.set(g.id, formatCalendarDateEt(new Date(g.date)));
+    }
   }
 
   const picks = await db
@@ -2229,6 +2278,7 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
       userId: pickemPicksTable.userId,
       username: usersTable.username,
       displayName: usersTable.displayName,
+      gameId: pickemPicksTable.gameId,
       gameDate: pickemPicksTable.gameDate,
       confidencePoints: pickemPicksTable.confidencePoints,
       result: pickemPicksTable.result,
@@ -2236,11 +2286,16 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
     .from(pickemPicksTable)
     .innerJoin(usersTable, eq(pickemPicksTable.userId, usersTable.id))
     .where(
-      and(
-        eq(pickemPicksTable.poolId, poolId),
-        gte(pickemPicksTable.gameDate, weekStart),
-        lte(pickemPicksTable.gameDate, weekEnd),
-      )
+      isSandboxMlbBoard
+        ? and(
+          eq(pickemPicksTable.poolId, poolId),
+          eq(pickemPicksTable.week, boardWeekNumber),
+        )
+        : and(
+          eq(pickemPicksTable.poolId, poolId),
+          gte(pickemPicksTable.gameDate, weekStart),
+          lte(pickemPicksTable.gameDate, weekEnd),
+        ),
     );
 
   type DayData = { pointsEarned: number; pointsPossible: number; pending: number };
@@ -2248,14 +2303,17 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
   const byUser = new Map<number, UserData>();
 
   for (const pick of picks) {
+    const bucketDate = isSandboxMlbBoard
+      ? (sandboxGameDateById.get(pick.gameId) ?? pick.gameDate)
+      : pick.gameDate;
     if (!byUser.has(pick.userId)) {
       byUser.set(pick.userId, { userId: pick.userId, username: pick.username, displayName: pick.displayName, days: new Map() });
     }
     const u = byUser.get(pick.userId)!;
-    if (!u.days.has(pick.gameDate)) {
-      u.days.set(pick.gameDate, { pointsEarned: 0, pointsPossible: 0, pending: 0 });
+    if (!u.days.has(bucketDate)) {
+      u.days.set(bucketDate, { pointsEarned: 0, pointsPossible: 0, pending: 0 });
     }
-    const day = u.days.get(pick.gameDate)!;
+    const day = u.days.get(bucketDate)!;
     const pts = Number(pick.confidencePoints ?? 0);
     if (pick.result === "correct") {
       day.pointsEarned += pts;
@@ -2305,16 +2363,24 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
 
   if (anyTied) {
     // Derive period dates from already-fetched picks (avoids fetching empty days)
-    const periodDates = [...new Set(picks.map((p) => p.gameDate))].sort();
+    const periodDates = isSandboxMlbBoard
+      ? [...sandboxGameDateById.values()].sort()
+      : [...new Set(picks.map((p) => p.gameDate))].sort();
     if (periodDates.length > 0) {
       try {
         const sport = pool.sport as string;
         const espnSport = sport === "nhl" ? "nhl" : sport === "nba" ? "nba" : "mlb";
-        const dayGameArrays = await Promise.all(
-          periodDates.map((d) => fetchGamesForDate(espnSport, d.replace(/-/g, ""))),
-        );
-        const lastGame = dayGameArrays
-          .flat()
+        let tiebreakerGames: EspnGame[] = [];
+        if (isSandboxMlbBoard) {
+          const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, boardWeekNumber);
+          tiebreakerGames = await fetchMlbWeekGames(bounds.espnDates);
+        } else {
+          const dayGameArrays = await Promise.all(
+            periodDates.map((d) => fetchGamesForDate(espnSport, d.replace(/-/g, ""))),
+          );
+          tiebreakerGames = dayGameArrays.flat();
+        }
+        const lastGame = tiebreakerGames
           .filter((g) => g.isCompleted && g.homeScore != null && g.awayScore != null)
           .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
           .at(-1) ?? null;
@@ -2418,7 +2484,14 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
     }
   }
 
-  res.json({ weekStart, weekEnd, weekLabel, isCurrentWeek, players });
+  res.json({
+    weekStart,
+    weekEnd,
+    weekLabel,
+    isCurrentWeek,
+    players,
+    ...(isSandboxMlbBoard ? { sandboxMode: true, weekNumber: boardWeekNumber, maxWeek: pool.currentWeek } : {}),
+  });
 });
 
 // ── GET /api/pools/:poolId/crazy-eights/tiebreaker-summary ───────────────────
