@@ -2,8 +2,7 @@ import { db } from "@workspace/db";
 import { pickemGameSpreadsTable } from "@workspace/db";
 import { and, eq } from "drizzle-orm";
 import { parseEspnNflSpread, type NflPickemAtsSpreadLine } from "./nfl-pickem-ats-spread-parse";
-
-const ESPN_NFL_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
 
 async function fetchEspnNflSpread(
   gameId: string,
@@ -11,7 +10,8 @@ async function fetchEspnNflSpread(
   awayTeamId: string,
 ): Promise<NflPickemAtsSpreadLine | null> {
   try {
-    const res = await fetch(`${ESPN_NFL_SUMMARY}?event=${encodeURIComponent(gameId)}`, {
+    const url = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/football/nfl/summary?event=${encodeURIComponent(gameId)}`;
+    const res = await espnHttpFetch(url, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;
