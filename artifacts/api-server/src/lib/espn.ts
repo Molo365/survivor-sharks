@@ -568,6 +568,10 @@ export function getMlbProcessingTrigger(poolCreatedAt: Date, weekNumber: number)
   return getMlbWeekBounds(poolCreatedAt, weekNumber + 1).deadline;
 }
 
+// Sandbox anchor: Week 1 = opening week of the 2025 MLB regular season (Mar 24–30).
+// MLB sandbox pools use this instead of pool.createdAt so "Week 1" always maps to real opening-week games.
+export const MLB_SANDBOX_ANCHOR = new Date("2025-03-24T16:00:00Z");
+
 // ---------------------------------------------------------------------------
 // NHL week utilities (mirrors MLB — Mon-Sun calendar anchored to pool.createdAt)
 // ---------------------------------------------------------------------------

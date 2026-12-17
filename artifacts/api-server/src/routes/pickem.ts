@@ -27,6 +27,8 @@ import {
   fetchNflGamesByWeek,
   getNhlWeekBounds,
   getMlbWeekBounds,
+  MLB_SANDBOX_ANCHOR,
+  fetchMlbWeekGames,
   NHL_SANDBOX_ANCHOR,
   getNbaWeekBounds,
   getNbaWeekendBounds,
@@ -397,6 +399,24 @@ router.get("/games", requireAuth, async (req, res) => {
     sandboxScoreMap = new Map(sbRows.map(r => [r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 }]));
   }
 
+  if (
+    pool.sandboxMode
+    && sport === "mlb"
+    && (pool.pickFrequency === "weekly" || pool.pickFrequency === "daily")
+  ) {
+    const [ry2, rm2, rd2] = requestedDate.split("-").map(Number);
+    const dow = new Date(Date.UTC(ry2, rm2 - 1, rd2)).getUTCDay();
+    const mondayOffset = dow === 0 ? 6 : dow - 1;
+    const anchorBounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, pool.currentWeek);
+    const sandboxDayDate = new Date(anchorBounds.weekStart.getTime() + mondayOffset * 24 * 60 * 60 * 1000);
+    const sandboxDay = sandboxDayDate.toISOString().slice(0, 10);
+    allGames = await fetchGamesForDate("mlb", sandboxDay.replace(/-/g, ""));
+    allGames.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    const sbRows = await db.select().from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, pool.currentWeek)));
+    sandboxScoreMap = new Map(sbRows.map(r => [r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 }]));
+  }
+
   // ATS: replace allGames with the full Fri/Sat/Sun weekend slate (ignore date param)
   const atsGameDates = new Map<string, string>(); // gameId → ET calendar date, e.g. "2026-01-03"
   let atsWeekLabel: string | undefined;
@@ -472,7 +492,9 @@ router.get("/games", requireAuth, async (req, res) => {
 
   const isSandboxNhl = pool.sandboxMode && sport === "nhl" && pool.pickFrequency === "weekly";
   const isSandboxNba = pool.sandboxMode && sport === "nba" && pool.pickFrequency === "weekly";
-  const isSandboxWeekly = isSandboxNhl || isSandboxNba;
+  const isSandboxMlb = pool.sandboxMode && sport === "mlb"
+    && (pool.pickFrequency === "weekly" || pool.pickFrequency === "daily");
+  const isSandboxWeekly = isSandboxNhl || isSandboxNba || isSandboxMlb;
 
   let liveNhlWeekendStartIsos: string[] = [];
   let liveNhlSaturdayEt: string | null = null;
@@ -1203,6 +1225,22 @@ router.post("/picks", requireAuth, async (req, res) => {
     const sandboxDay = sandboxDayDate.toISOString().slice(0, 10);
     anchorGameDate = sandboxDay;
     const anchorGames = await fetchGamesForDate("nhl", sandboxDay.replace(/-/g, ""), pool.isPreseason ? 1 : 2);
+    for (const g of anchorGames) gameMap.set(g.id, { date: g.date });
+  } else if (
+    pool.sandboxMode
+    && sport === "mlb"
+    && pool.poolType === "pickem"
+    && (pool.pickFrequency === "weekly" || pool.pickFrequency === "daily")
+  ) {
+    const baseDate = (submittedDate && /^\d{4}-\d{2}-\d{2}$/.test(submittedDate)) ? submittedDate : todayEt;
+    const [ry2, rm2, rd2] = baseDate.split("-").map(Number);
+    const dow = new Date(Date.UTC(ry2, rm2 - 1, rd2)).getUTCDay();
+    const mondayOffset = dow === 0 ? 6 : dow - 1;
+    const anchorBounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, pool.currentWeek);
+    const sandboxDayDate = new Date(anchorBounds.weekStart.getTime() + mondayOffset * 24 * 60 * 60 * 1000);
+    const sandboxDay = sandboxDayDate.toISOString().slice(0, 10);
+    anchorGameDate = sandboxDay;
+    const anchorGames = await fetchGamesForDate("mlb", sandboxDay.replace(/-/g, ""));
     for (const g of anchorGames) gameMap.set(g.id, { date: g.date });
   } else if (!pool.sandboxMode && pool.poolType === "pickem" && sport === "nhl" && pool.pickFrequency === "weekly") {
     // Live NHL weekly Pick'em: validate against the current Sat+Sun pool window.
@@ -4280,9 +4318,10 @@ router.post("/simulate-grading", requireAuth, requireAdmin, async (req, res) => 
     || (pool.poolType as string) === "fast_break_multiplier"
   );
   const isPickemNhlWeekly = pool.poolType === "pickem" && pool.sport === "nhl" && pool.pickFrequency === "weekly";
+  const isPickemMlb = pool.poolType === "pickem" && pool.sport === "mlb";
   const isNbaAts = (pool.poolType as string) === "nba_ats";
-  if (!isCrazyEightsNhl && !isNbaWeekendFastBreak && !isPickemNhlWeekly && !isNbaAts) {
-    res.status(400).json({ error: "Simulate grading is only available for NHL Pick'em (weekly), NHL Hit the Ice, NBA ATS, NBA Fast Break, and Fast Break Multiplier pools in sandbox mode" }); return;
+  if (!isCrazyEightsNhl && !isNbaWeekendFastBreak && !isPickemNhlWeekly && !isPickemMlb && !isNbaAts) {
+    res.status(400).json({ error: "Simulate grading is only available for MLB/NHL Pick'em, NHL Hit the Ice, NBA ATS, NBA Fast Break, and Fast Break Multiplier pools in sandbox mode" }); return;
   }
   if (!pool.sandboxMode) {
     res.status(400).json({ error: "Sandbox mode is not enabled for this pool" }); return;
@@ -4434,7 +4473,77 @@ router.post("/simulate-grading", requireAuth, requireAdmin, async (req, res) => 
     return;
   }
 
-  // ── NHL sandbox simulate-grading (unchanged) ─────────────────────────────────
+  // ── MLB Pick'em sandbox simulate-grading ───────────────────────────────────────
+  if (isPickemMlb) {
+    const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, week);
+    const weekGames = await fetchMlbWeekGames(bounds.espnDates);
+    type SandboxGame = { id: string; homeTeamId: string; awayTeamId: string };
+    const gameList: SandboxGame[] = weekGames.map(g => ({
+      id: g.id,
+      homeTeamId: g.homeTeam.id,
+      awayTeamId: g.awayTeam.id,
+    }));
+
+    const existingScoreRows = await db
+      .select()
+      .from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, week)));
+    const gameScores = new Map<string, { homeScore: number; awayScore: number }>(
+      existingScoreRows.map(r => [r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 }]),
+    );
+
+    const weekGameById = new Map(weekGames.map(g => [g.id, g]));
+    for (const game of gameList) {
+      if (gameScores.has(game.id)) continue;
+      const espn = weekGameById.get(game.id);
+      let homeScore: number;
+      let awayScore: number;
+      if (
+        espn?.isCompleted
+        && espn.homeScore != null
+        && espn.awayScore != null
+        && espn.homeScore !== espn.awayScore
+      ) {
+        homeScore = espn.homeScore;
+        awayScore = espn.awayScore;
+      } else {
+        homeScore = Math.floor(Math.random() * 13);
+        awayScore = Math.floor(Math.random() * 13);
+        if (homeScore === awayScore) homeScore = Math.min(homeScore + 1, 12);
+      }
+      gameScores.set(game.id, { homeScore, awayScore });
+      await db
+        .insert(sandboxGameScoresTable)
+        .values({ poolId, week, gameId: game.id, homeScore, awayScore })
+        .onConflictDoNothing();
+    }
+
+    const winnerByGameId = new Map<string, string>();
+    for (const game of gameList) {
+      const scores = gameScores.get(game.id);
+      if (!scores) continue;
+      winnerByGameId.set(game.id, scores.homeScore > scores.awayScore ? game.homeTeamId : game.awayTeamId);
+    }
+
+    const pendingPicks = await db
+      .select()
+      .from(pickemPicksTable)
+      .where(and(eq(pickemPicksTable.poolId, poolId), eq(pickemPicksTable.week, week), eq(pickemPicksTable.result, "pending")));
+
+    let graded = 0;
+    for (const pick of pendingPicks) {
+      const winner = winnerByGameId.get(pick.gameId);
+      if (winner === undefined) continue;
+      const result: "correct" | "incorrect" = pick.pickedTeamId === winner ? "correct" : "incorrect";
+      await db.update(pickemPicksTable).set({ result, updatedAt: new Date() }).where(eq(pickemPicksTable.id, pick.id));
+      graded++;
+    }
+
+    res.json({ graded, week });
+    return;
+  }
+
+  // ── NHL sandbox simulate-grading ─────────────────────────────────────────────
   // Fetch all games for the anchor week
   const weekGames = await fetchNhlGamesByWeek(NHL_SANDBOX_ANCHOR, week, pool.isPreseason ? 1 : 2);
   type SandboxGame = { id: string; homeTeamId: string; awayTeamId: string };

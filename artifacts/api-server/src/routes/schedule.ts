@@ -11,6 +11,7 @@ import { eq, and, isNotNull } from "drizzle-orm";
 import { requireAdmin, requireAuth } from "../middlewares/auth";
 import {
   getMlbWeekBounds,
+  MLB_SANDBOX_ANCHOR,
   fetchMlbWeekGames,
   fetchGamesForDate,
   fetchNflGamesByWeek,
@@ -594,6 +595,59 @@ router.get("/", requireAuth, async (req, res) => {
     return;
   }
 
+  // ── MLB sandbox path ─────────────────────────────────────────────────────
+  if (pool.sport === "mlb" && pool.sandboxMode) {
+    const week = pool.currentWeek;
+    const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, week);
+    const allGames = await fetchMlbWeekGames(bounds.espnDates);
+
+    const storedScoreRows = await db
+      .select()
+      .from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, week)));
+    const storedScores = new Map(storedScoreRows.map(r => [r.gameId, { homeScore: r.homeScore, awayScore: r.awayScore }]));
+
+    const gamesByDate = new Map<string, EspnGame[]>();
+    for (const dateStr of bounds.days) {
+      gamesByDate.set(dateStr, []);
+    }
+    for (const g of allGames) {
+      const dateStr = formatCalendarDateEt(new Date(g.date));
+      if (gamesByDate.has(dateStr)) gamesByDate.get(dateStr)!.push(g);
+    }
+    for (const [, games] of gamesByDate) {
+      games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }
+
+    const farFuture = "2099-01-01T00:00:00.000Z";
+    const days = bounds.days.map(dateStr => {
+      const utcDate = new Date(`${dateStr}T12:00:00Z`);
+      const dow = utcDate.getUTCDay();
+      const dayName = DAY_NAMES[dow] ?? "";
+      const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "long", day: "numeric" });
+      const label = `${dayName}, ${fmt.format(utcDate)}`;
+      const games = (gamesByDate.get(dateStr) ?? []).map(g => {
+        const scored = storedScores.get(g.id);
+        const base = formatGame(g, "mlb", week, pool.season);
+        return scored
+          ? { ...base, status: "final", hasStarted: true, homeScore: scored.homeScore, awayScore: scored.awayScore }
+          : { ...base, status: "scheduled", hasStarted: false, homeScore: null, awayScore: null };
+      });
+      return { date: dateStr, label, games };
+    });
+
+    res.json({
+      weekLabel: `${bounds.weekLabel} — Sandbox`,
+      weekStart: bounds.weekStart.toISOString(),
+      weekEnd: bounds.weekEnd.toISOString(),
+      deadline: farFuture,
+      deadlinePassed: false,
+      currentWeek: week,
+      days,
+    });
+    return;
+  }
+
   const bounds = getMlbWeekBounds(pool.createdAt, pool.currentWeek);
 
   // Fetch all MLB games for the week (7 parallel ESPN calls)
@@ -678,11 +732,30 @@ router.get("/daily", requireAuth, async (req, res) => {
   // Convert YYYY-MM-DD → YYYYMMDD for the ESPN API
   const espnDate = dateParam.replace(/-/g, "");
 
-  const games = await fetchGamesForDate("mlb", espnDate);
+  let games: EspnGame[];
+  const storedScores = new Map<string, { homeScore: number | null; awayScore: number | null }>();
+  if (pool.sandboxMode && pool.sport === "mlb") {
+    const [ry2, rm2, rd2] = dateParam.split("-").map(Number);
+    const dow = new Date(Date.UTC(ry2, rm2 - 1, rd2)).getUTCDay();
+    const mondayOffset = dow === 0 ? 6 : dow - 1;
+    const anchorBounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, pool.currentWeek);
+    const sandboxDayDate = new Date(anchorBounds.weekStart.getTime() + mondayOffset * 24 * 60 * 60 * 1000);
+    const sandboxDay = sandboxDayDate.toISOString().slice(0, 10);
+    games = await fetchGamesForDate("mlb", sandboxDay.replace(/-/g, ""));
+    const storedScoreRows = await db
+      .select()
+      .from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, pool.currentWeek)));
+    for (const r of storedScoreRows) {
+      storedScores.set(r.gameId, { homeScore: r.homeScore, awayScore: r.awayScore });
+    }
+  } else {
+    games = await fetchGamesForDate("mlb", espnDate);
+  }
   games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-  const deadline = getDailyPickDeadline(games);
-  const deadlinePassed = isDailyPickDeadlinePassed(games);
+  const deadline = pool.sandboxMode ? null : getDailyPickDeadline(games);
+  const deadlinePassed = pool.sandboxMode ? false : isDailyPickDeadlinePassed(games);
   const firstGameTime = games.length > 0 ? games[0].date : null;
 
   const fmt = new Intl.DateTimeFormat("en-US", {
@@ -703,7 +776,18 @@ router.get("/daily", requireAuth, async (req, res) => {
     deadlinePassed,
     firstGameTime,
     currentDay: pool.currentWeek,
-    games: games.map(g => formatGame(g, pool.sport, pool.currentWeek, pool.season)),
+    games: games.map(g => {
+      const base = formatGame(g, pool.sport, pool.currentWeek, pool.season);
+      const scored = storedScores.get(g.id);
+      if (!scored) return base;
+      return {
+        ...base,
+        status: "final",
+        hasStarted: true,
+        homeScore: scored.homeScore,
+        awayScore: scored.awayScore,
+      };
+    }),
   });
 });
 
@@ -717,7 +801,7 @@ router.patch("/sandbox-week", requireAuth, requireAdmin, async (req, res) => {
   // Clamp week to a sport-appropriate maximum:
   // NFL has 18 regular-season weeks; NHL regular season spans ~26 weeks;
   // NBA sandbox uses a Nov 2025 anchor — weeks 1-12 covers through late Jan 2026.
-  const maxWeek = pool.sport === "nhl" ? 26 : pool.sport === "nba" ? 12 : 18;
+  const maxWeek = pool.sport === "mlb" ? 27 : pool.sport === "nhl" ? 26 : pool.sport === "nba" ? 12 : 18;
   const week = Math.max(1, Math.min(maxWeek, parseInt(String(req.body.week)) || 1));
   // Write both so currentWeek is always the authoritative source of truth.
   // sandboxWeek stays in sync as a mirror; all consumers read currentWeek directly.
