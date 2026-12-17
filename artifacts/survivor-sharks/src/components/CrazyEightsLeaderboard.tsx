@@ -74,6 +74,9 @@ interface WeeklyLeaderboardResponse {
   players: WeeklyPlayer[];
   poolNotStarted?: boolean;
   startsAt?: string;
+  sandboxMode?: boolean;
+  weekNumber?: number;
+  maxWeek?: number;
 }
 
 interface TiebreakerPlayer {
@@ -368,6 +371,7 @@ export function CrazyEightsLeaderboard({
   sport = "mlb",
   poolType = "crazy_8s",
   sandboxMode = false,
+  poolCurrentWeek = 1,
   defaultToPreviousWeek = false,
   poolIsActive = true,
   periodStart,
@@ -377,6 +381,7 @@ export function CrazyEightsLeaderboard({
   sport?: string;
   poolType?: string;
   sandboxMode?: boolean;
+  poolCurrentWeek?: number;
   defaultToPreviousWeek?: boolean;
   poolIsActive?: boolean;
   periodStart?: string;
@@ -406,6 +411,8 @@ export function CrazyEightsLeaderboard({
     return isNba ? getCurrentNbaFri() : getCurrentNhlSat();
   });
 
+  const isMlbSandboxBoard = !isWeekend && sandboxMode;
+
   const [mlbWeekOf, setMlbWeekOf] = useState(() => {
     const monday = getMondayEt();
     if (defaultToPreviousWeek) {
@@ -414,6 +421,16 @@ export function CrazyEightsLeaderboard({
     }
     return monday;
   });
+
+  const [mlbSandboxWeekNumber, setMlbSandboxWeekNumber] = useState(() => {
+    if (defaultToPreviousWeek) return Math.max(1, poolCurrentWeek - 1);
+    return poolCurrentWeek;
+  });
+
+  useEffect(() => {
+    if (!isMlbSandboxBoard) return;
+    setMlbSandboxWeekNumber((prev) => (prev > poolCurrentWeek ? poolCurrentWeek : prev));
+  }, [isMlbSandboxBoard, poolCurrentWeek]);
 
   // Expand state: which (userId, date) cell is open — shared across both paths
   const [openCell, setOpenCell] = useState<{ userId: number; date: string } | null>(null);
@@ -436,9 +453,15 @@ export function CrazyEightsLeaderboard({
     refetchInterval: 60_000,
   });
 
+  const mlbLeaderboardUrl = isMlbSandboxBoard
+    ? `/api/pools/${poolId}/crazy-eights/weekly-leaderboard?weekNumber=${mlbSandboxWeekNumber}`
+    : `/api/pools/${poolId}/crazy-eights/weekly-leaderboard?weekOf=${mlbWeekOf}`;
+
   const { data: mlbData, isLoading: mlbLoading } = useQuery<WeeklyLeaderboardResponse>({
-    queryKey: ["crazy-eights-weekly-leaderboard", poolId, mlbWeekOf],
-    queryFn: () => authedFetch<WeeklyLeaderboardResponse>(`/api/pools/${poolId}/crazy-eights/weekly-leaderboard?weekOf=${mlbWeekOf}`),
+    queryKey: isMlbSandboxBoard
+      ? ["crazy-eights-weekly-leaderboard", poolId, "sandbox", mlbSandboxWeekNumber]
+      : ["crazy-eights-weekly-leaderboard", poolId, mlbWeekOf],
+    queryFn: () => authedFetch<WeeklyLeaderboardResponse>(mlbLeaderboardUrl),
     enabled: !!user && !isWeekend,
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -459,7 +482,9 @@ export function CrazyEightsLeaderboard({
   }, [usePeriodSelector, isWeekend, nhlDate, nhlData?.date]);
 
   const currentMonday = getMondayEt();
-  const isCurrentMlbWeek = mlbWeekOf >= currentMonday;
+  const isCurrentMlbWeek = isMlbSandboxBoard
+    ? mlbSandboxWeekNumber >= (mlbData?.maxWeek ?? poolCurrentWeek)
+    : mlbWeekOf >= currentMonday;
 
   function toggleCell(userId: number, date: string) {
     setOpenCell((prev) =>
@@ -747,8 +772,16 @@ export function CrazyEightsLeaderboard({
       {/* Week nav */}
       <div className="flex items-center justify-between gap-3">
         <button
-          onClick={() => { setMlbWeekOf((w) => offsetDate(w, -7)); setOpenCell(null); }}
-          className="p-1.5 rounded-md hover:bg-muted/50 text-muted-foreground transition-colors"
+          onClick={() => {
+            if (isMlbSandboxBoard) {
+              setMlbSandboxWeekNumber((w) => Math.max(1, w - 1));
+            } else {
+              setMlbWeekOf((w) => offsetDate(w, -7));
+            }
+            setOpenCell(null);
+          }}
+          disabled={isMlbSandboxBoard && mlbSandboxWeekNumber <= 1}
+          className="p-1.5 rounded-md hover:bg-muted/50 text-muted-foreground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -759,7 +792,14 @@ export function CrazyEightsLeaderboard({
           )}
         </div>
         <button
-          onClick={() => { setMlbWeekOf((w) => offsetDate(w, 7)); setOpenCell(null); }}
+          onClick={() => {
+            if (isMlbSandboxBoard) {
+              setMlbSandboxWeekNumber((w) => w + 1);
+            } else {
+              setMlbWeekOf((w) => offsetDate(w, 7));
+            }
+            setOpenCell(null);
+          }}
           disabled={isCurrentMlbWeek}
           className="p-1.5 rounded-md hover:bg-muted/50 text-muted-foreground transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
         >

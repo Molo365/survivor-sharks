@@ -30,6 +30,7 @@ type PoolSlice = {
   isRecurring: boolean;
   sandboxMode?: boolean;
   pickFrequency?: string;
+  currentWeek?: number;
 };
 
 export function CrazyEightsPoolTabs({
@@ -164,6 +165,7 @@ export function CrazyEightsPoolTabs({
               sport={pool.sport}
               poolType={pool.poolType}
               sandboxMode={sandboxMode}
+              poolCurrentWeek={pool.currentWeek ?? 1}
               defaultToPreviousWeek={!pool.isActive}
               poolIsActive={pool.isActive}
               periodStart={isPeriodHistory ? activePeriodStart : undefined}
