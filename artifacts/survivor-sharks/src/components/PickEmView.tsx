@@ -2566,6 +2566,15 @@ function PickEmSandboxPanel({ poolId }: { poolId: number }) {
     }
   }, [pool]);
 
+  const panelSport = (pool?.sport ?? "nhl") as "mlb" | "nhl" | "nba";
+  const sandboxMaxWeek = panelSport === "mlb" ? 27 : panelSport === "nba" ? 12 : 26;
+  const sandboxScheduleLabel =
+    panelSport === "mlb"
+      ? "2025 MLB regular-season schedule"
+      : panelSport === "nba"
+        ? "2025-26 NBA regular-season schedule"
+        : "2025-26 NHL regular-season schedule";
+
   const handleToggleSandbox = async (enabled: boolean) => {
     setTogglingMode(true);
     try {
@@ -2580,7 +2589,7 @@ function PickEmSandboxPanel({ poolId }: { poolId: number }) {
       setLocalSandboxMode(enabled);
       toast({
         title: enabled ? "Sandbox enabled" : "Sandbox disabled",
-        description: enabled ? "Picks now use the 2025-26 NHL schedule." : "Picks now use the live schedule.",
+        description: enabled ? `Picks now use the ${sandboxScheduleLabel}.` : "Picks now use the live schedule.",
       });
       queryClient.invalidateQueries({ queryKey: getGetPoolQueryKey(poolId) });
       queryClient.invalidateQueries({ queryKey: getGetPickEmGamesQueryKey(poolId, undefined) });
@@ -2643,14 +2652,14 @@ function PickEmSandboxPanel({ poolId }: { poolId: number }) {
           <Zap className="w-5 h-5" /> Sandbox Mode
         </CardTitle>
         <CardDescription className="text-muted-foreground/80">
-          Use the 2025-26 NHL regular-season schedule for testing — picks are always unlocked in sandbox.
+          Use the {sandboxScheduleLabel} for testing — picks stay unlocked in sandbox until you simulate grading.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <div className="flex items-center justify-between">
           <div>
             <p className="font-semibold text-sm text-foreground">Enable Sandbox</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Serve 2025-26 NHL games instead of live schedule</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Serve anchor-season games instead of the live schedule</p>
           </div>
           <Switch checked={localSandboxMode} disabled={togglingMode} onCheckedChange={handleToggleSandbox} />
         </div>
@@ -2658,13 +2667,13 @@ function PickEmSandboxPanel({ poolId }: { poolId: number }) {
           <>
             <div className="flex items-end gap-3">
               <div className="grid gap-2 flex-1 max-w-[160px]">
-                <Label className="font-bebas text-lg tracking-wide text-yellow-300/80">Week (1–26)</Label>
+                <Label className="font-bebas text-lg tracking-wide text-yellow-300/80">Week (1–{sandboxMaxWeek})</Label>
                 <Input
                   type="number"
                   min={1}
-                  max={26}
+                  max={sandboxMaxWeek}
                   value={sandboxWeek}
-                  onChange={e => setSandboxWeek(Math.min(26, Math.max(1, parseInt(e.target.value) || 1)))}
+                  onChange={e => setSandboxWeek(Math.min(sandboxMaxWeek, Math.max(1, parseInt(e.target.value) || 1)))}
                   className="bg-background/50 border-yellow-500/20 w-full"
                 />
               </div>
@@ -6008,7 +6017,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                 </Button>
               </div>
 
-              {(isNhl || isNbaAts) && user?.role === "admin" && (
+              {(isMlb || isNhl || isNbaAts) && user?.role === "admin" && (
                 <PickEmSandboxPanel poolId={poolId} />
               )}
 

@@ -90,7 +90,13 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
       });
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed");
       setLocalSandboxMode(enabled);
-      const schedLabel = sport === "nhl" ? "2025-26 NHL schedule" : "2025 NFL schedule";
+      const schedLabel = sport === "mlb"
+        ? "2025 MLB schedule"
+        : sport === "nhl"
+          ? "2025-26 NHL schedule"
+          : sport === "nba"
+            ? "2025-26 NBA schedule"
+            : "2025 NFL schedule";
       toast({ title: enabled ? "Sandbox enabled" : "Sandbox disabled", description: enabled ? `Picks now use the ${schedLabel}.` : "Picks now use live schedule." });
       queryClient.invalidateQueries({ queryKey: getGetPoolQueryKey(poolId) });
     } catch (err) {
@@ -445,9 +451,9 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
       )}
 
       {/* Sandbox Mode — NFL/NHL/NBA survivor + NHL weekly Pick'em + NHL Crazy 8s, super admin only */}
-      {(pool.sport === "nfl" || pool.sport === "nhl" || pool.sport === "nba") && (
+      {(pool.sport === "nfl" || pool.sport === "nhl" || pool.sport === "nba" || pool.sport === "mlb") && (
         ["season", "weekly", "mid_season"].includes(pool.poolType) ||
-        (pool.poolType === "pickem" && (pool as any).pickFrequency === "weekly") ||
+        (pool.poolType === "pickem" && ((pool as any).pickFrequency === "weekly" || pool.sport === "mlb")) ||
         ((pool.poolType as string) === "crazy_8s" && pool.sport === "nhl") ||
         (pool.sport === "nba" && (
           (pool.poolType as string) === "crazy_8s"
@@ -461,7 +467,9 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
               <Zap className="w-5 h-5" /> Sandbox Mode
             </CardTitle>
             <CardDescription className="text-muted-foreground/80">
-              {sport === "nhl"
+              {sport === "mlb"
+                ? "Use the 2025 MLB regular-season schedule (opening-week anchor) for testing — picks stay unlocked until you simulate grading."
+                : sport === "nhl"
                 ? "Use the 2025-26 NHL regular-season schedule for testing — picks are always unlocked in sandbox."
                 : sport === "nba"
                   ? "Use the 2025-26 NBA regular-season schedule (Nov 2025 anchor) for testing — picks are always unlocked in sandbox."
@@ -473,7 +481,13 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
               <div>
                 <p className="font-semibold text-sm text-foreground">Enable Sandbox</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {sport === "nhl" ? "Serve 2025-26 NHL games instead of live schedule" : sport === "nba" ? "Serve 2025-26 NBA games (Nov 2025 anchor) instead of live schedule" : "Serve 2025 NFL games instead of live schedule"}
+                  {sport === "mlb"
+                    ? "Serve 2025 MLB games instead of live schedule"
+                    : sport === "nhl"
+                      ? "Serve 2025-26 NHL games instead of live schedule"
+                      : sport === "nba"
+                        ? "Serve 2025-26 NBA games (Nov 2025 anchor) instead of live schedule"
+                        : "Serve 2025 NFL games instead of live schedule"}
                 </p>
               </div>
               <Switch checked={localSandboxMode} disabled={togglingMode} onCheckedChange={handleToggleSandbox} />
@@ -483,15 +497,15 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
                 <div className="flex items-end gap-3">
                   <div className="grid gap-2 flex-1 max-w-[160px]">
                     <Label className="font-bebas text-lg tracking-wide text-yellow-300/80">
-                      {sport === "nhl" ? "Week (1–26)" : sport === "nba" ? "Week (1–12)" : "Week (1–18)"}
+                      {sport === "mlb" ? "Week (1–27)" : sport === "nhl" ? "Week (1–26)" : sport === "nba" ? "Week (1–12)" : "Week (1–18)"}
                     </Label>
                     <Input
                       type="number"
                       min={1}
-                      max={sport === "nhl" ? 26 : sport === "nba" ? 12 : 18}
+                      max={sport === "mlb" ? 27 : sport === "nhl" ? 26 : sport === "nba" ? 12 : 18}
                       value={sandboxWeek}
                       onChange={e => {
-                        const max = sport === "nhl" ? 26 : sport === "nba" ? 12 : 18;
+                        const max = sport === "mlb" ? 27 : sport === "nhl" ? 26 : sport === "nba" ? 12 : 18;
                         setSandboxWeek(Math.min(max, Math.max(1, parseInt(e.target.value) || 1)));
                       }}
                       className="bg-background/50 border-yellow-500/20 w-full"
