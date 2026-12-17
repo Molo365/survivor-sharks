@@ -4319,9 +4319,11 @@ router.post("/simulate-grading", requireAuth, requireAdmin, async (req, res) => 
   );
   const isPickemNhlWeekly = pool.poolType === "pickem" && pool.sport === "nhl" && pool.pickFrequency === "weekly";
   const isPickemMlb = pool.poolType === "pickem" && pool.sport === "mlb";
+  const isCrazyEightsMlb = (pool.poolType as string) === "crazy_8s" && pool.sport === "mlb";
+  const isMlbSandboxSimulate = isPickemMlb || isCrazyEightsMlb;
   const isNbaAts = (pool.poolType as string) === "nba_ats";
-  if (!isCrazyEightsNhl && !isNbaWeekendFastBreak && !isPickemNhlWeekly && !isPickemMlb && !isNbaAts) {
-    res.status(400).json({ error: "Simulate grading is only available for MLB/NHL Pick'em, NHL Hit the Ice, NBA ATS, NBA Fast Break, and Fast Break Multiplier pools in sandbox mode" }); return;
+  if (!isCrazyEightsNhl && !isNbaWeekendFastBreak && !isPickemNhlWeekly && !isMlbSandboxSimulate && !isNbaAts) {
+    res.status(400).json({ error: "Simulate grading is only available for MLB Pick'em/High Heat, NHL Pick'em, NHL Hit the Ice, NBA ATS, NBA Fast Break, and Fast Break Multiplier pools in sandbox mode" }); return;
   }
   if (!pool.sandboxMode) {
     res.status(400).json({ error: "Sandbox mode is not enabled for this pool" }); return;
@@ -4473,8 +4475,8 @@ router.post("/simulate-grading", requireAuth, requireAdmin, async (req, res) => 
     return;
   }
 
-  // ── MLB Pick'em sandbox simulate-grading ───────────────────────────────────────
-  if (isPickemMlb) {
+  // ── MLB Pick'em / High Heat sandbox simulate-grading ───────────────────────────
+  if (isMlbSandboxSimulate) {
     const bounds = getMlbWeekBounds(MLB_SANDBOX_ANCHOR, week);
     const weekGames = await fetchMlbWeekGames(bounds.espnDates);
     type SandboxGame = { id: string; homeTeamId: string; awayTeamId: string };

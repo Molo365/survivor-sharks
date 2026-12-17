@@ -454,7 +454,7 @@ export function CommissionerPanel({ poolId, isSuperAdmin = false }: { poolId: nu
       {(pool.sport === "nfl" || pool.sport === "nhl" || pool.sport === "nba" || pool.sport === "mlb") && (
         ["season", "weekly", "mid_season"].includes(pool.poolType) ||
         (pool.poolType === "pickem" && ((pool as any).pickFrequency === "weekly" || pool.sport === "mlb")) ||
-        ((pool.poolType as string) === "crazy_8s" && pool.sport === "nhl") ||
+        ((pool.poolType as string) === "crazy_8s" && (pool.sport === "nhl" || pool.sport === "mlb")) ||
         (pool.sport === "nba" && (
           (pool.poolType as string) === "crazy_8s"
           || (pool.poolType as string) === "fast_break_multiplier"
