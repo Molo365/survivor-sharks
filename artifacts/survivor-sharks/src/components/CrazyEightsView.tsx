@@ -1131,7 +1131,7 @@ export function CrazyEightsView({
       const g = games.find(gm => gm.id === id);
       const teamId = pickedTeams[id] ?? "";
       const pickedTeamName = g
-        ? (teamId === g.homeTeam.id ? g.homeTeam.abbreviation : g.awayTeam.abbreviation)
+        ? (teamId === g.homeTeam.id ? g.homeTeam.name : g.awayTeam.name)
         : teamId;
       return { gameId: id, pickedTeam: teamId, pickedTeamName, confidencePoints: confidence[id] };
     });
