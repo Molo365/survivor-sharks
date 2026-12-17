@@ -1043,9 +1043,12 @@ router.get("/picks", requireAuth, async (req, res) => {
     return;
   }
 
-  // MLB
+  // MLB (sandbox loads the same anchor day as slate/submit — not today's live board)
+  const isSandboxMlbPicks = (pool as any).sandboxMode as boolean;
   const todayEt = getTodayEtDate();
-  const todayEspn = todayEt.replace(/-/g, "");
+  const mlbFetchDay = isSandboxMlbPicks
+    ? mapCalendarEtToMlbSandboxDay(todayEt, pool.currentWeek)
+    : todayEt;
 
   const [picks, games] = await Promise.all([
     db.select().from(pickemPicksTable).where(
@@ -1055,16 +1058,36 @@ router.get("/picks", requireAuth, async (req, res) => {
         eq(pickemPicksTable.gameDate, todayEt),
       ),
     ),
-    fetchGamesForDate("mlb", todayEspn),
+    fetchGamesForDate("mlb", mlbFetchDay.replace(/-/g, "")),
   ]);
 
   games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   const gameMap = new Map(games.map((g) => [g.id, g]));
   const lastGame = games.at(-1);
 
+  const sandboxScores = new Map<string, { homeScore: number; awayScore: number }>();
+  if (isSandboxMlbPicks) {
+    const sbRows = await db.select().from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, pool.currentWeek)));
+    for (const r of sbRows) sandboxScores.set(r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 });
+  }
+
+  function mlbPickIsHome(
+    pick: { pickedTeamId: string; pickedTeamName: string | null },
+    game: EspnGame,
+  ): boolean {
+    return (
+      pick.pickedTeamId === game.homeTeam.id
+      || pick.pickedTeamId === game.homeTeam.abbreviation
+      || pick.pickedTeamName === game.homeTeam.abbreviation
+      || pick.pickedTeamName === game.homeTeam.displayName
+    );
+  }
+
   const details = picks.map((pick) => {
     const game = gameMap.get(pick.gameId);
-    const pickedIsHome = game ? pick.pickedTeamId === game.homeTeam.id : false;
+    const pickedIsHome = game ? mlbPickIsHome(pick, game) : false;
+    const sbScore = isSandboxMlbPicks ? sandboxScores.get(pick.gameId) : undefined;
     return {
       gameId: pick.gameId,
       pickedTeamId: pick.pickedTeamId,
@@ -1080,10 +1103,10 @@ router.get("/picks", requireAuth, async (req, res) => {
       awayTeam: game
         ? { id: game.awayTeam.id, abbreviation: game.awayTeam.abbreviation, name: game.awayTeam.displayName, logoUrl: game.awayTeam.logo ?? null }
         : { id: "", abbreviation: "?", name: "Unknown", logoUrl: null },
-      homeScore: game?.homeScore ?? null,
-      awayScore: game?.awayScore ?? null,
+      homeScore: isSandboxMlbPicks ? (sbScore?.homeScore ?? null) : (game?.homeScore ?? null),
+      awayScore: isSandboxMlbPicks ? (sbScore?.awayScore ?? null) : (game?.awayScore ?? null),
       startTime: game?.date ?? "",
-      status: (game?.status ?? "unknown") as string,
+      status: isSandboxMlbPicks ? (sbScore ? "final" : "scheduled") : ((game?.status ?? "unknown") as string),
     };
   });
 
