@@ -483,8 +483,8 @@ router.post("/", requireAuth, async (req, res) => {
     }
   }
 
-  // Crazy 8's MLB pools require at least 8 games on today's slate
-  if (resolvedPoolType === "crazy_8s" && sport === "mlb") {
+  // Crazy 8's MLB pools require enough games on today's live slate (sandbox uses anchor schedule).
+  if (resolvedPoolType === "crazy_8s" && sport === "mlb" && sandboxMode !== true) {
     const todayEt = getTodayEtDate();
     const todayEspn = todayEt.replace(/-/g, "");
     const todayGames = await fetchGamesForDate("mlb", todayEspn);
