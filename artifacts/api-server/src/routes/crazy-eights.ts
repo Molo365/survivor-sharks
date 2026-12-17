@@ -3,7 +3,17 @@ import { db } from "@workspace/db";
 import { pickemPicksTable, poolsTable, entriesTable, usersTable, sandboxGameScoresTable, crazyEightsPeriodResultsTable } from "@workspace/db";
 import { eq, and, sql, inArray, gte, lte, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
-import { fetchGamesForDate, getTodayEtDate, getNhlWeekBounds, fetchNhlGamesByWeek, NHL_SANDBOX_ANCHOR, getNbaWeekendBounds, NBA_SANDBOX_ANCHOR, EspnGame } from "../lib/espn";
+import {
+  fetchGamesForDate,
+  getTodayEtDate,
+  getNhlWeekBounds,
+  fetchNhlGamesByWeek,
+  NHL_SANDBOX_ANCHOR,
+  getNbaWeekendBounds,
+  NBA_SANDBOX_ANCHOR,
+  mapCalendarEtToMlbSandboxDay,
+  EspnGame,
+} from "../lib/espn";
 import { getNbaAtsSlateBoundsForPool } from "../lib/nba-ats-period";
 import { fetchNhlTiebreakerStats } from "../lib/nhl-stats";
 import { fetchNbaTiebreakerStats } from "../lib/nba-stats";
@@ -416,20 +426,38 @@ router.get("/slate", requireAuth, async (req, res) => {
     return;
   }
 
-  // MLB: today's slate
+  // MLB: today's slate (sandbox maps today → anchor week day)
+  const isSandboxMlb = (pool as any).sandboxMode as boolean;
   const todayEt = getTodayEtDate();
-  const todayEspn = todayEt.replace(/-/g, "");
-  const games = await fetchGamesForDate("mlb", todayEspn);
+  const slateDayEt = isSandboxMlb
+    ? mapCalendarEtToMlbSandboxDay(todayEt, slateWeek)
+    : todayEt;
+  const games = await fetchGamesForDate("mlb", slateDayEt.replace(/-/g, ""));
   games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const sandboxScores = new Map<string, { homeScore: number; awayScore: number }>();
+  if (isSandboxMlb) {
+    const rows = await db.select().from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, slateWeek)));
+    for (const r of rows) sandboxScores.set(r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 });
+  }
+
   const lastGame = games.at(-1);
   res.json({
     sport: "mlb",
     gameDate: todayEt,
-    games: games.map(g => ({
-      ...toSlateShape(g),
-      awayPitcher: g.awayStartingPitcher ?? null,
-      homePitcher: g.homeStartingPitcher ?? null,
-    })),
+    sandboxMode: isSandboxMlb,
+    games: games.map(g => {
+      const sbScore = isSandboxMlb ? sandboxScores.get(g.id) : undefined;
+      return {
+        ...toSlateShape(g),
+        homeScore: isSandboxMlb ? (sbScore?.homeScore ?? null) : (g.homeScore ?? null),
+        awayScore: isSandboxMlb ? (sbScore?.awayScore ?? null) : (g.awayScore ?? null),
+        status: isSandboxMlb ? (sbScore ? "final" : "scheduled") : g.status,
+        awayPitcher: g.awayStartingPitcher ?? null,
+        homePitcher: g.homeStartingPitcher ?? null,
+      };
+    }),
     tiebreakerGame: lastGame ? {
       awayTeam: { abbreviation: lastGame.awayTeam.abbreviation, name: lastGame.awayTeam.displayName },
       homeTeam: { abbreviation: lastGame.homeTeam.abbreviation, name: lastGame.homeTeam.displayName },
@@ -491,6 +519,8 @@ router.get("/grid", requireAuth, async (req, res) => {
     } else if (pool.sport === "nba" && (pool as any).sandboxMode) {
       const { days } = getNbaWeekendBounds(NBA_SANDBOX_ANCHOR, pool.currentWeek);
       date = days[0]; // index 0 = Friday (filtered array: Fri=0, Sat=1, Sun=2)
+    } else if (pool.sport === "mlb" && (pool as any).sandboxMode) {
+      date = getTodayEtDate();
     } else {
       date = getTodayEtDate();
     }
@@ -786,8 +816,12 @@ router.get("/grid", requireAuth, async (req, res) => {
     return;
   }
 
-  // MLB: single-date grid (unchanged)
-  const espnDate = date.replace(/-/g, "");
+  // MLB: single-date grid
+  const isSandboxMlbGrid = (pool as any).sandboxMode as boolean;
+  const mlbEspnDay = isSandboxMlbGrid
+    ? mapCalendarEtToMlbSandboxDay(date, gridWeek ?? pool.currentWeek)
+    : date;
+  const espnDate = mlbEspnDay.replace(/-/g, "");
   const [games, allPicks] = await Promise.all([
     fetchGamesForDate("mlb", espnDate),
     db
@@ -1681,8 +1715,10 @@ router.post("/picks", requireAuth, async (req, res) => {
   // MLB (continues below)
   const isSandbox = (pool as any).sandboxMode as boolean;
   const todayEt = getTodayEtDate();
-  const todayEspn = todayEt.replace(/-/g, "");
-  const games = await fetchGamesForDate("mlb", todayEspn);
+  const mlbFetchDay = isSandbox
+    ? mapCalendarEtToMlbSandboxDay(todayEt, pool.currentWeek)
+    : todayEt;
+  const games = await fetchGamesForDate("mlb", mlbFetchDay.replace(/-/g, ""));
   const gameMap = new Map(games.map((g) => [g.id, g]));
 
   for (const pick of picks) {
@@ -1694,10 +1730,12 @@ router.post("/picks", requireAuth, async (req, res) => {
 
   const nowMlb = Date.now();
   const availableCountMlb = Math.min(
-    games.filter(g => {
-      const startMs = new Date(g.date).getTime();
-      return g.status !== "in_progress" && g.status !== "final" && nowMlb < startMs;
-    }).length,
+    isSandbox
+      ? games.length
+      : games.filter(g => {
+        const startMs = new Date(g.date).getTime();
+        return g.status !== "in_progress" && g.status !== "final" && nowMlb < startMs;
+      }).length,
     8
   );
   if (availableCountMlb === 0) {
@@ -1715,10 +1753,12 @@ router.post("/picks", requireAuth, async (req, res) => {
   }
 
   const selectedGames = picks.map((p) => gameMap.get(p.gameId)!);
-  const earliestStartMs = Math.min(...selectedGames.map((g) => new Date(g.date).getTime()));
-  if (Date.now() >= earliestStartMs) {
-    res.status(400).json({ error: "Picks are locked — the earliest selected game has already started" });
-    return;
+  if (!isSandbox) {
+    const earliestStartMs = Math.min(...selectedGames.map((g) => new Date(g.date).getTime()));
+    if (Date.now() >= earliestStartMs) {
+      res.status(400).json({ error: "Picks are locked — the earliest selected game has already started" });
+      return;
+    }
   }
 
   let mlbPickConfirmation: ReturnType<typeof makePickConfirmation> | null = null;
