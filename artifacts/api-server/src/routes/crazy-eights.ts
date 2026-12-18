@@ -67,6 +67,13 @@ import {
 
 const router = Router({ mergeParams: true });
 
+/** UI calendar day + anchor calendar day (sandbox stores picks on anchor day). */
+function mlbHighHeatPickGameDates(uiDateEt: string, weekNumber: number, sandbox: boolean): string[] {
+  if (!sandbox) return [uiDateEt];
+  const anchor = mapCalendarEtToMlbSandboxDay(uiDateEt, weekNumber);
+  return anchor === uiDateEt ? [uiDateEt] : [uiDateEt, anchor];
+}
+
 router.get("/period-results", requireAuth, async (req, res) => {
   const poolId = parseInt(String(req.params.poolId));
   const userId = req.user!.id;
@@ -450,6 +457,7 @@ router.get("/slate", requireAuth, async (req, res) => {
   res.json({
     sport: "mlb",
     gameDate: todayEt,
+    simulatedGameDate: isSandboxMlb ? slateDayEt : undefined,
     sandboxMode: isSandboxMlb,
     games: games.map(g => {
       const sbScore = isSandboxMlb ? sandboxScores.get(g.id) : undefined;
@@ -822,10 +830,18 @@ router.get("/grid", requireAuth, async (req, res) => {
 
   // MLB: single-date grid
   const isSandboxMlbGrid = (pool as any).sandboxMode as boolean;
+  const mlbGridWeek = gridWeek ?? pool.currentWeek;
   const mlbEspnDay = isSandboxMlbGrid
-    ? mapCalendarEtToMlbSandboxDay(date, gridWeek ?? pool.currentWeek)
+    ? mapCalendarEtToMlbSandboxDay(date, mlbGridWeek)
     : date;
+  const pickGameDates = mlbHighHeatPickGameDates(date, mlbGridWeek, isSandboxMlbGrid);
   const espnDate = mlbEspnDay.replace(/-/g, "");
+  const sandboxScoresMlbGrid = new Map<string, { homeScore: number; awayScore: number }>();
+  if (isSandboxMlbGrid) {
+    const sbRows = await db.select().from(sandboxGameScoresTable)
+      .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, mlbGridWeek)));
+    for (const r of sbRows) sandboxScoresMlbGrid.set(r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 });
+  }
   const [games, allPicks] = await Promise.all([
     fetchGamesForDate("mlb", espnDate),
     db
@@ -841,7 +857,11 @@ router.get("/grid", requireAuth, async (req, res) => {
       })
       .from(pickemPicksTable)
       .innerJoin(usersTable, eq(pickemPicksTable.userId, usersTable.id))
-      .where(and(eq(pickemPicksTable.poolId, poolId), eq(pickemPicksTable.gameDate, date))),
+      .where(and(
+        eq(pickemPicksTable.poolId, poolId),
+        inArray(pickemPicksTable.gameDate, pickGameDates),
+        ...(isSandboxMlbGrid ? [eq(pickemPicksTable.week, mlbGridWeek)] : []),
+      )),
   ]);
 
   games.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -879,20 +899,24 @@ router.get("/grid", requireAuth, async (req, res) => {
     });
   }
 
-  const [y, mo, d] = date.split("-").map(Number);
+  const labelDate = isSandboxMlbGrid ? mlbEspnDay : date;
+  const [y, mo, d] = labelDate.split("-").map(Number);
   const dateLabel = new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString("en-US", {
     weekday: "long", month: "long", day: "numeric", timeZone: "UTC",
   });
 
-  const gamesSummary = games.map((g) => ({
-    id: g.id,
-    awayTeam: { id: g.awayTeam.id, abbreviation: g.awayTeam.abbreviation, name: g.awayTeam.displayName, logoUrl: g.awayTeam.logo ?? null },
-    homeTeam: { id: g.homeTeam.id, abbreviation: g.homeTeam.abbreviation, name: g.homeTeam.displayName, logoUrl: g.homeTeam.logo ?? null },
-    startTime: g.date,
-    status: g.status,
-    awayScore: g.awayScore ?? null,
-    homeScore: g.homeScore ?? null,
-  }));
+  const gamesSummary = games.map((g) => {
+    const sb = isSandboxMlbGrid ? sandboxScoresMlbGrid.get(g.id) : undefined;
+    return {
+      id: g.id,
+      awayTeam: { id: g.awayTeam.id, abbreviation: g.awayTeam.abbreviation, name: g.awayTeam.displayName, logoUrl: g.awayTeam.logo ?? null },
+      homeTeam: { id: g.homeTeam.id, abbreviation: g.homeTeam.abbreviation, name: g.homeTeam.displayName, logoUrl: g.homeTeam.logo ?? null },
+      startTime: g.date,
+      status: isSandboxMlbGrid ? (sb ? "final" : "scheduled") : g.status,
+      awayScore: isSandboxMlbGrid ? (sb?.awayScore ?? null) : (g.awayScore ?? null),
+      homeScore: isSandboxMlbGrid ? (sb?.homeScore ?? null) : (g.homeScore ?? null),
+    };
+  });
 
   const players = Array.from(userMap.values()).map((u) => ({
     userId: u.userId,
@@ -901,7 +925,14 @@ router.get("/grid", requireAuth, async (req, res) => {
     picks: Object.fromEntries(u.picks.entries()),
   }));
 
-  res.json({ date, dateLabel, games: gamesSummary, players });
+  res.json({
+    date,
+    dateLabel,
+    simulatedDate: isSandboxMlbGrid ? mlbEspnDay : undefined,
+    sandboxMode: isSandboxMlbGrid,
+    games: gamesSummary,
+    players,
+  });
 });
 
 // ── GET /api/pools/:poolId/crazy-eights/picks ─────────────────────────────────
@@ -2066,17 +2097,19 @@ router.get("/yesterday-winner", requireAuth, async (req, res) => {
 
   // For NHL: date = Saturday; derive Sunday.
   // For NBA: date = Friday; derive Saturday + Sunday.
-  const datesToQuery: string[] = pool.sport === "nhl" || pool.sport === "nba"
-    ? (() => {
-        const [y, m, d] = date.split("-").map(Number);
-        const extraDays = pool.sport === "nba" ? 2 : 1;
-        const dates = [date];
-        for (let i = 1; i <= extraDays; i++) {
-          dates.push(new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
-        }
-        return dates;
-      })()
-    : [date];
+  let datesToQuery: string[];
+  if (pool.sport === "nhl" || pool.sport === "nba") {
+    const [y, m, d] = date.split("-").map(Number);
+    const extraDays = pool.sport === "nba" ? 2 : 1;
+    datesToQuery = [date];
+    for (let i = 1; i <= extraDays; i++) {
+      datesToQuery.push(new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10));
+    }
+  } else if (pool.sandboxMode && pool.sport === "mlb") {
+    datesToQuery = mlbHighHeatPickGameDates(date, pool.currentWeek, true);
+  } else {
+    datesToQuery = [date];
+  }
 
   const poolType = pool.poolType as string;
   const useMultiplierScoring = isFastBreakMultiplierPool(pool);

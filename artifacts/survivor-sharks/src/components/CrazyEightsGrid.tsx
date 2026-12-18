@@ -53,6 +53,7 @@ interface PlayerRow {
 interface GridResponse {
   date: string;
   dateLabel: string;
+  simulatedDate?: string;
   poolType?: string;
   games: GameSummary[];
   players: PlayerRow[];
@@ -299,6 +300,11 @@ export function CrazyEightsGrid({
           {showWeekNav && isAtMax && (
             <span className="text-[10px] text-purple-400 font-semibold uppercase tracking-wider">
               {isWeekend ? "This Weekend" : "Today"}
+            </span>
+          )}
+          {data?.simulatedDate && data.simulatedDate !== date && (
+            <span className="text-[10px] text-yellow-400/80 font-semibold uppercase tracking-wider mt-0.5 block">
+              Sandbox day
             </span>
           )}
         </div>
