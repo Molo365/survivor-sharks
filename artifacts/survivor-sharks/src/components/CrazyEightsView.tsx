@@ -1413,6 +1413,11 @@ export function CrazyEightsView({
 
   // Multiplier: always show the weekend slate (games without lines say "Waiting for ESPN money line").
   if (MAX_PICKS === 0 && !(isMultiplier && games.length > 0)) {
+    const sandboxDayClosed =
+      sandboxMode &&
+      !isWeekendSport &&
+      games.length > 0 &&
+      games.every((g) => g.status === "final");
     return (
       <div className="space-y-6">
         {weekendRecap}
@@ -1420,7 +1425,15 @@ export function CrazyEightsView({
           <Lock className="w-10 h-10 mx-auto mb-3 opacity-40" />
           <p className="font-bebas text-2xl tracking-wide mb-1">No Games Available</p>
           <p className="text-sm">
-            All games for this period have already started.
+            {games.length === 0
+              ? (sandboxMode && !isWeekendSport
+                ? "No MLB games on this sandbox day — try another day on Daily Grid or have the commissioner advance the week."
+                : isWeekendSport
+                  ? "Check back when the weekend slate is available."
+                  : "Check back when today's MLB slate is available.")
+              : sandboxDayClosed
+                ? "This sandbox day is fully graded. Load the next day's slate from Commissioner tools or step to the next week."
+                : "All games for this period have already started."}
           </p>
         </div>
       </div>
@@ -1667,7 +1680,14 @@ export function CrazyEightsView({
               {isWeekendSport ? `Pick results for the weekend of ${resultsDate ?? ""}` : `Pick results for ${resultsDate ?? ""}`}
             </DialogDescription>
           </DialogHeader>
-          {resultsDate && <CrazyEightsGrid poolId={poolId} sport={sport} initialDate={resultsDate} />}
+          {resultsDate && (
+            <CrazyEightsGrid
+              poolId={poolId}
+              sport={sport}
+              sandboxMode={sandboxMode}
+              initialDate={resultsDate}
+            />
+          )}
         </DialogContent>
       </Dialog>
     </div>
