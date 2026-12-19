@@ -980,6 +980,22 @@ router.get("/picks", requireAuth, async (req, res) => {
   const [pool] = await db.select().from(poolsTable).where(eq(poolsTable.id, poolId)).limit(1);
   if (!pool) { res.status(404).json({ error: "Pool not found" }); return; }
 
+  const periodResolved = isRecurringNhlOrNbaCrazyEights(pool)
+    ? parseCrazyEightsPeriodStart(pool, req.query.periodStart)
+    : undefined;
+  if (req.query.periodStart != null && req.query.periodStart !== "" && isRecurringNhlOrNbaCrazyEights(pool)) {
+    if (periodResolved === null) {
+      res.status(400).json({ error: "periodStart must be YYYY-MM-DD" });
+      return;
+    }
+    if (!periodResolved) {
+      res.status(404).json({ error: "Period not found" });
+      return;
+    }
+  }
+  const slateWeek = periodResolved?.weekNumber ?? pool.currentWeek;
+  const viewingPastPeriod = periodResolved?.viewingPastPeriod ?? false;
+
   const [entry] = await db
     .select()
     .from(entriesTable)
@@ -994,15 +1010,43 @@ router.get("/picks", requireAuth, async (req, res) => {
 
   if (pool.sport === "nhl") {
     const isSandbox = (pool as any).sandboxMode as boolean;
-    const { games, satDate, sunDate } = await getNhlWeekendSlate(pool);
+    const { games, satDate, sunDate } = await getNhlWeekendSlate(pool, slateWeek);
     const gameMap = new Map(games.map(g => [g.id, g]));
-    const lastGame = games.at(-1);
+    const pickRows = await db
+      .select({ gameId: pickemPicksTable.gameId, gameDate: pickemPicksTable.gameDate })
+      .from(pickemPicksTable)
+      .where(
+        and(
+          eq(pickemPicksTable.poolId, poolId),
+          eq(pickemPicksTable.userId, userId),
+          inArray(pickemPicksTable.gameDate, [satDate, sunDate]),
+          ...(isRecurringNhlOrNbaCrazyEights(pool) ? [eq(pickemPicksTable.week, slateWeek)] : []),
+        ),
+      );
+    const tbResolved = await resolveNhlWeeklyTiebreakerActuals({
+      poolId,
+      weekNumber: slateWeek,
+      sandboxMode: isSandbox,
+      isPreseason: !!pool.isPreseason,
+      currentWeek: pool.currentWeek,
+      viewingPastWeek: viewingPastPeriod || slateWeek < pool.currentWeek,
+      anchorDays: getNhlWeekBounds(
+        isSandbox ? NHL_SANDBOX_ANCHOR : pool.createdAt,
+        slateWeek,
+        isSandbox ? null : pool.initialPeriodStart,
+      ).days,
+      pickRows,
+      slateGames: games,
+      sundayEtFallback: sunDate,
+    });
+    const lastGame = tbResolved.tiebreakerGame ?? games.at(-1) ?? null;
 
     const picks = await db.select().from(pickemPicksTable).where(
       and(
         eq(pickemPicksTable.poolId, poolId),
         eq(pickemPicksTable.userId, userId),
         inArray(pickemPicksTable.gameDate, [satDate, sunDate]),
+        ...(isRecurringNhlOrNbaCrazyEights(pool) ? [eq(pickemPicksTable.week, slateWeek)] : []),
       ),
     );
 
@@ -1011,7 +1055,7 @@ router.get("/picks", requireAuth, async (req, res) => {
     const sandboxScores = new Map<string, { homeScore: number; awayScore: number }>();
     if (isSandbox) {
       const sbRows = await db.select().from(sandboxGameScoresTable)
-        .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, pool.currentWeek)));
+        .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, slateWeek)));
       for (const r of sbRows) sandboxScores.set(r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 });
     }
 
@@ -1043,8 +1087,12 @@ router.get("/picks", requireAuth, async (req, res) => {
 
     res.json({
       picks: details,
+      viewingPastPeriod,
+      week: slateWeek,
       tiebreakerShotsOnGoal: (entry as any).tiebreakerShotsOnGoal ?? null,
       tiebreakerPenaltyMinutes: (entry as any).tiebreakerPenaltyMinutes ?? null,
+      tiebreakerActualShotsOnGoal: tbResolved.tiebreakerActualShotsOnGoal,
+      tiebreakerActualPenaltyMinutes: tbResolved.tiebreakerActualPenaltyMinutes,
       tiebreakerGame: lastGame ? {
         awayTeam: { abbreviation: lastGame.awayTeam.abbreviation, name: lastGame.awayTeam.displayName },
         homeTeam: { abbreviation: lastGame.homeTeam.abbreviation, name: lastGame.homeTeam.displayName },
@@ -1056,7 +1104,7 @@ router.get("/picks", requireAuth, async (req, res) => {
 
   if (pool.sport === "nba") {
     const isSandbox = (pool as any).sandboxMode as boolean;
-    const { games, friDate, satDate, sunDate } = await getNbaWeekendSlate(pool);
+    const { games, friDate, satDate, sunDate } = await getNbaWeekendSlate(pool, slateWeek);
     const gameMap = new Map(games.map(g => [g.id, g]));
     const lastGame = games.at(-1);
 
@@ -1065,6 +1113,7 @@ router.get("/picks", requireAuth, async (req, res) => {
         eq(pickemPicksTable.poolId, poolId),
         eq(pickemPicksTable.userId, userId),
         inArray(pickemPicksTable.gameDate, [friDate, satDate, sunDate]),
+        ...(isRecurringNhlOrNbaCrazyEights(pool) ? [eq(pickemPicksTable.week, slateWeek)] : []),
       ),
     );
 
@@ -1073,7 +1122,7 @@ router.get("/picks", requireAuth, async (req, res) => {
     const sandboxScores = new Map<string, { homeScore: number; awayScore: number }>();
     if (isSandbox) {
       const sbRows = await db.select().from(sandboxGameScoresTable)
-        .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, pool.currentWeek)));
+        .where(and(eq(sandboxGameScoresTable.poolId, poolId), eq(sandboxGameScoresTable.week, slateWeek)));
       for (const r of sbRows) sandboxScores.set(r.gameId, { homeScore: r.homeScore ?? 0, awayScore: r.awayScore ?? 0 });
     }
 

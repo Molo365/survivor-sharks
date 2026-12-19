@@ -158,9 +158,12 @@ interface SubmittedPicksResponse {
   tiebreakerStrikeouts?: number | null;
   tiebreakerShotsOnGoal?: number | null;
   tiebreakerPenaltyMinutes?: number | null;
+  tiebreakerActualShotsOnGoal?: number | null;
+  tiebreakerActualPenaltyMinutes?: number | null;
   tiebreakerPoints?: number | null;
   tiebreakerThrees?: number | null;
   tiebreakerGame: TiebreakerGame | null;
+  viewingPastPeriod?: boolean;
   poolNotStarted?: boolean;
   startsAt?: string;
 }
@@ -475,8 +478,11 @@ function LockedPicksView({
   tiebreakerStrikeouts,
   tiebreakerShotsOnGoal,
   tiebreakerPenaltyMinutes,
+  tiebreakerActualShotsOnGoal,
+  tiebreakerActualPenaltyMinutes,
   tiebreakerPoints,
   tiebreakerThrees,
+  readOnlyHistoric = false,
   onUpdateNhlTiebreaker,
   onUpdateNbaTiebreaker,
 }: {
@@ -487,8 +493,11 @@ function LockedPicksView({
   tiebreakerStrikeouts: number | null;
   tiebreakerShotsOnGoal: number | null;
   tiebreakerPenaltyMinutes: number | null;
+  tiebreakerActualShotsOnGoal?: number | null;
+  tiebreakerActualPenaltyMinutes?: number | null;
   tiebreakerPoints?: number | null;
   tiebreakerThrees?: number | null;
+  readOnlyHistoric?: boolean;
   onUpdateNhlTiebreaker?: (shots: number) => Promise<void>;
   onUpdateNbaTiebreaker?: (points: number) => Promise<void>;
 }) {
@@ -499,8 +508,10 @@ function LockedPicksView({
   const [editShots, setEditShots] = useState("");
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
-  const nhlNeedsTiebreaker = isNhl && tiebreakerShotsOnGoal === null;
-  const nbaNeedsTiebreaker = isNba && !isMultiplier && (tiebreakerPoints ?? null) === null;
+  const nhlNeedsTiebreaker = !readOnlyHistoric && isNhl && tiebreakerShotsOnGoal === null;
+  const nbaNeedsTiebreaker = !readOnlyHistoric && isNba && !isMultiplier && (tiebreakerPoints ?? null) === null;
+  const showNhlTiebreakerActuals =
+    isNhl && (tiebreakerActualShotsOnGoal != null || tiebreakerActualPenaltyMinutes != null);
 
   return (
     <div className="space-y-6">
@@ -508,14 +519,18 @@ function LockedPicksView({
         <div>
           <h2 className="font-bebas text-2xl tracking-wide flex items-center gap-2">
             <Lock className="w-5 h-5 text-purple-400" />
-            {isNhl ? "Your Hit the Ice! Picks" : isMultiplier ? "Your Fast Break Multiplier Picks" : isNba ? "Your Fast Break Picks" : "Your High Heat Picks"}
+            {readOnlyHistoric
+              ? (isNhl ? "Your Weekend Picks" : isNba ? "Your Weekend Picks" : "Your Picks")
+              : isNhl ? "Your Hit the Ice! Picks" : isMultiplier ? "Your Fast Break Multiplier Picks" : isNba ? "Your Fast Break Picks" : "Your High Heat Picks"}
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            {isMultiplier
-              ? "Your multiplier card is full — each pick stays locked at the odds from submit."
-              : isNhl || isNba
-                ? "Weekend picks are submitted and locked."
-                : "Today's picks are submitted and locked."}
+            {readOnlyHistoric
+              ? "Read-only snapshot for the week you selected."
+              : isMultiplier
+                ? "Your multiplier card is full — each pick stays locked at the odds from submit."
+                : isNhl || isNba
+                  ? "Weekend picks are submitted and locked."
+                  : "Today's picks are submitted and locked."}
           </p>
         </div>
         <span className="flex items-center gap-1 text-xs text-purple-400 font-semibold bg-purple-500/10 border border-purple-500/20 px-2 py-1 rounded-full">
@@ -544,7 +559,25 @@ function LockedPicksView({
         </div>
       </div>
 
-      {!isMultiplier && (
+      {!isMultiplier && showNhlTiebreakerActuals && (
+        <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 mb-2">Tiebreaker actual</p>
+          <div className="flex gap-6">
+            <div>
+              <p className="text-[10px] text-muted-foreground/60">{tiebreakerStatLabel("nhl")}</p>
+              <p className="font-bebas text-xl text-yellow-300">{tiebreakerActualShotsOnGoal ?? "—"}</p>
+            </div>
+            {tiebreakerActualPenaltyMinutes != null && (
+              <div>
+                <p className="text-[10px] text-muted-foreground/60">Combined penalty minutes</p>
+                <p className="font-bebas text-xl text-yellow-300">{tiebreakerActualPenaltyMinutes}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!isMultiplier && !readOnlyHistoric && (
       <div className="rounded-lg border border-border/40 bg-card/50 p-4">
         <p className="text-[10px] md:text-xs text-muted-foreground font-semibold uppercase tracking-wider mb-3">
           Tiebreaker Answers
@@ -968,11 +1001,12 @@ export function CrazyEightsView({
   const { data: periodResults = [] } = useCrazyEightsPeriodResults(poolId, sport);
   const hasRecordedPeriodResults = isWeekendSport && periodResults.length > 0;
 
-  const myPicksKey = ["crazy-eights-picks", poolId];
+  const myPicksKey = ["crazy-eights-picks", poolId, periodStart ?? "current"];
+  const picksUrl = `/api/pools/${poolId}/crazy-eights/picks${periodStart ? `?periodStart=${encodeURIComponent(periodStart)}` : ""}`;
 
   const { data: myPicksData, isLoading: picksLoading } = useQuery<SubmittedPicksResponse>({
     queryKey: myPicksKey,
-    queryFn: () => authedFetch<SubmittedPicksResponse>(`/api/pools/${poolId}/crazy-eights/picks`),
+    queryFn: () => authedFetch<SubmittedPicksResponse>(picksUrl),
     retry: false,
     staleTime: 30_000,
     enabled: !!user && isActive,
@@ -985,7 +1019,7 @@ export function CrazyEightsView({
     ),
     staleTime: 30_000,
     refetchInterval: viewingPastPeriod ? false : 30_000,
-    enabled: !!user && isActive && !viewingPastPeriod,
+    enabled: !!user && isActive,
   });
 
   const games: SlateGame[] = slateData?.games ?? [];
@@ -1028,7 +1062,9 @@ export function CrazyEightsView({
 
   const hasFullMultiplierCard = isMultiplier && existingPicks.length >= multiplierCardCap;
   /** Non-multiplier: one submit locks the card. Multiplier: partial cards stay on the picker until 8/8. */
-  const showLockedOnlyView = hasPicks && (!isMultiplier || hasFullMultiplierCard);
+  const showLockedOnlyView = viewingPastPeriod
+    ? hasPicks
+    : hasPicks && (!isMultiplier || hasFullMultiplierCard);
 
   const earliestSelectedStart = useMemo(() => {
     const selected = games.filter((g) => selectedIds.includes(g.id));
@@ -1266,17 +1302,17 @@ export function CrazyEightsView({
     );
   }
 
-  if (viewingPastPeriod) {
+  if (viewingPastPeriod && !hasPicks && !picksLoading && !slateLoading) {
     return (
       <div className="text-center py-16 text-muted-foreground">
         <Lock className="w-10 h-10 mx-auto mb-3 opacity-40" />
         <p className="font-bebas text-2xl tracking-wide mb-1">Past Weekend</p>
-        <p className="text-sm">Picks are closed for this week. Use Leaderboard or Weekend Grid to review results.</p>
+        <p className="text-sm">You did not submit picks for this week. Use Board or Grid to review the pool results.</p>
       </div>
     );
   }
 
-  const weekendRecap = (
+  const weekendRecap = viewingPastPeriod ? null : (
     <>
       {isWeekendSport && <CrazyEightsPeriodResults results={periodResults} sport={sport} />}
       {(!isWeekendSport || !hasRecordedPeriodResults) &&
@@ -1399,10 +1435,13 @@ export function CrazyEightsView({
         picks={existingPicks}
         sport={sport}
         poolType={poolType}
+        readOnlyHistoric={viewingPastPeriod}
         tiebreakerRuns={myPicksData?.tiebreakerRuns ?? null}
         tiebreakerStrikeouts={myPicksData?.tiebreakerStrikeouts ?? null}
         tiebreakerShotsOnGoal={myPicksData?.tiebreakerShotsOnGoal ?? null}
         tiebreakerPenaltyMinutes={myPicksData?.tiebreakerPenaltyMinutes ?? null}
+        tiebreakerActualShotsOnGoal={myPicksData?.tiebreakerActualShotsOnGoal ?? null}
+        tiebreakerActualPenaltyMinutes={myPicksData?.tiebreakerActualPenaltyMinutes ?? null}
         tiebreakerPoints={myPicksData?.tiebreakerPoints ?? null}
         tiebreakerThrees={myPicksData?.tiebreakerThrees ?? null}
         onUpdateNhlTiebreaker={handleUpdateNhlTiebreaker}
