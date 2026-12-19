@@ -531,7 +531,9 @@ router.post("/", requireAuth, async (req, res) => {
   }
 
   const inviteCode = generateInviteCode();
-  const [pool] = await db.insert(poolsTable).values({
+  let pool: typeof poolsTable.$inferSelect;
+  try {
+  [pool] = await db.insert(poolsTable).values({
     name,
     sport: sport as "nfl" | "mlb" | "nba" | "nhl" | "fifa" | "worldcup" | "intl" | "mls" | "superleague" | "championsleague",
     poolType: resolvedPoolType,
@@ -597,6 +599,16 @@ router.post("/", requireAuth, async (req, res) => {
   }
 
   res.status(201).json(formatPool(pool, 1, 1, req.user!.username));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/nfl_bracket|invalid input value for enum|nfl_bracket_slots|nfl_bracket_picks/i.test(message)) {
+      res.status(503).json({
+        error: "NFL bracket pools are not available on this server yet. Deploy the latest API and restart so database patches can run.",
+      });
+      return;
+    }
+    throw err;
+  }
 });
 
 // POST /api/pools/join
