@@ -74,7 +74,7 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
   // Match pick'em leaderboard: when picks exist, do not seed from a partial Sat/Sun
   // fetch — late Sunday ET games often sit on the next ESPN scoreboard day.
   const nhlTbSlate = await resolveNhlPickemTiebreakerSlate(
-    pickRows.length > 0 ? [] : slateGames,
+    [],
     pickRows,
     seasonType,
     tiebreakerWeekendDays,
@@ -82,13 +82,8 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
   );
 
   const sundayEtArg = sundayEt ?? undefined;
-  let tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, sundayEtArg);
-  if (!tiebreakerGame && pickRows.length > 0 && nhlTbSlate.length > 0) {
-    const pickGameIds = new Set(pickRows.map((p) => p.gameId));
-    const pickGamesOnSlate = nhlTbSlate.filter((g) => pickGameIds.has(g.id));
-    tiebreakerGame = pickNhlWeeklyTiebreakerGame(pickGamesOnSlate, sundayEtArg)
-      ?? pickNhlWeeklyTiebreakerGame(nhlTbSlate);
-  }
+  const tiebreakerGame = pickNhlWeeklyTiebreakerGame(nhlTbSlate, sundayEtArg)
+    ?? pickNhlWeeklyTiebreakerGame(nhlTbSlate);
 
   if (!tiebreakerGame) {
     return {
