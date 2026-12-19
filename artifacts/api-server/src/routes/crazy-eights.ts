@@ -20,6 +20,7 @@ import {
 } from "../lib/espn";
 import { getNbaAtsSlateBoundsForPool } from "../lib/nba-ats-period";
 import { fetchNhlTiebreakerStats } from "../lib/nhl-stats";
+import { resolveNhlWeeklyTiebreakerActuals } from "../lib/nhl-pickem-week-tiebreaker";
 import { fetchNbaTiebreakerStats } from "../lib/nba-stats";
 import { fetchSingleGameStrikeouts } from "../lib/mlb-stats";
 import { resolveSequentialTiebreaker } from "../lib/tiebreaker";
@@ -567,6 +568,7 @@ router.get("/grid", requireAuth, async (req, res) => {
         username: usersTable.username,
         displayName: usersTable.displayName,
         gameId: pickemPicksTable.gameId,
+        gameDate: pickemPicksTable.gameDate,
         pickedTeamId: pickemPicksTable.pickedTeamId,
         pickedTeamName: pickemPicksTable.pickedTeamName,
         confidencePoints: (pickemPicksTable as any).confidencePoints,
@@ -631,14 +633,45 @@ router.get("/grid", requireAuth, async (req, res) => {
       .from(entriesTable)
       .where(eq(entriesTable.poolId, poolId));
     const tbByUser = new Map(memberTiebreakers.map((row) => [row.userId, row]));
-    const lastGame = games.at(-1) ?? null;
-    let tiebreakerActualShotsOnGoal: number | null = null;
+
+    const nhlPeriodAnchor = pool.sandboxMode ? NHL_SANDBOX_ANCHOR : pool.createdAt;
+    let nhlTbWeekNumber = gridWeek;
+    if (nhlTbWeekNumber == null) {
+      for (let w = 1; w <= pool.currentWeek; w++) {
+        const bounds = getNhlWeekBounds(
+          nhlPeriodAnchor,
+          w,
+          pool.sandboxMode ? null : pool.initialPeriodStart,
+        );
+        if (bounds.days[0] === date) {
+          nhlTbWeekNumber = w;
+          break;
+        }
+      }
+      nhlTbWeekNumber ??= pool.currentWeek;
+    }
+    const anchorDays = getNhlWeekBounds(
+      nhlPeriodAnchor,
+      nhlTbWeekNumber,
+      pool.sandboxMode ? null : pool.initialPeriodStart,
+    ).days;
+    const pickRows = allPicks.map((p) => ({ gameId: p.gameId, gameDate: p.gameDate }));
+    const tbResolved = await resolveNhlWeeklyTiebreakerActuals({
+      poolId,
+      weekNumber: nhlTbWeekNumber,
+      sandboxMode: !!(pool as any).sandboxMode,
+      isPreseason: !!pool.isPreseason,
+      currentWeek: pool.currentWeek,
+      viewingPastWeek: viewingPastPeriod || nhlTbWeekNumber < pool.currentWeek,
+      anchorDays,
+      pickRows,
+      slateGames: games,
+      sundayEtFallback: sunDate,
+    });
+    const lastGame = tbResolved.tiebreakerGame;
+    const tiebreakerActualShotsOnGoal = tbResolved.tiebreakerActualShotsOnGoal;
     let tiebreakerColumnHeader: string | undefined;
     if (lastGame) {
-      if (lastGame.isCompleted) {
-        const stats = await fetchNhlTiebreakerStats(lastGame.id);
-        tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-      }
       tiebreakerColumnHeader = `${lastGame.awayTeam.abbreviation}/${lastGame.homeTeam.abbreviation} SOG (${tiebreakerActualShotsOnGoal ?? "TBD"})`;
     }
 

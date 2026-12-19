@@ -5983,7 +5983,43 @@ export async function resolveCrazyEightsPeriod(
   const completedGames = periodGames
     .filter((g) => g.isCompleted && g.homeScore != null && g.awayScore != null)
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  const lastGame = completedGames.at(-1);
+
+  let lastGame: EspnGame | undefined = completedGames.at(-1);
+  if (pool.sport === "nhl") {
+    const {
+      deriveNhlPickemWeekendDaysFromPicks,
+      lastSundayEtFromWeekendDays,
+      resolveNhlWeeklyTiebreakerActuals,
+    } = await import("./nhl-pickem-week-tiebreaker");
+    const periodPickRows = await db
+      .select({
+        gameId: pickemPicksTable.gameId,
+        gameDate: pickemPicksTable.gameDate,
+      })
+      .from(pickemPicksTable)
+      .where(and(eq(pickemPicksTable.poolId, pool.id), inArray(pickemPicksTable.gameDate, periodDates)));
+    const sortedPeriodDates = [...periodDates].sort();
+    const anchorDays = deriveNhlPickemWeekendDaysFromPicks(
+      periodPickRows,
+      getNhlWeekBounds(pool.createdAt, pool.currentWeek, pool.initialPeriodStart).days,
+    );
+    const sundayEt = lastSundayEtFromWeekendDays(sortedPeriodDates);
+    const tbResolved = await resolveNhlWeeklyTiebreakerActuals({
+      poolId: pool.id,
+      weekNumber: pool.currentWeek,
+      sandboxMode: !!pool.sandboxMode,
+      isPreseason: !!pool.isPreseason,
+      currentWeek: pool.currentWeek,
+      viewingPastWeek: false,
+      anchorDays,
+      pickRows: periodPickRows,
+      slateGames: periodGames,
+      sundayEtFallback: sundayEt ?? sortedPeriodDates.at(-1) ?? null,
+    });
+    if (tbResolved.tiebreakerGame) {
+      lastGame = tbResolved.tiebreakerGame;
+    }
+  }
 
   if (!lastGame) {
     // No completed game to use as a reference — split all tied groups.
