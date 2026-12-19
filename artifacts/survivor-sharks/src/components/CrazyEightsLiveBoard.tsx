@@ -16,6 +16,11 @@ import {
   isFastBreakMultiplierPoolType,
 } from "@/lib/crazyEightsScoring";
 import { formatSecondsAgo } from "@/lib/nflPickEmLivePickCell";
+import {
+  TiebreakerStandingsColumnGuess,
+  TiebreakerStandingsColumnHeader,
+} from "@/components/TiebreakerStandingsColumn";
+import type { TiebreakerMatchupGame } from "@/components/TiebreakerGuessDialogUi";
 
 const GAME_COL_MIN = 56;
 const STICKY_PLAYER_W = 112;
@@ -74,8 +79,15 @@ interface GridResponse {
   date: string;
   dateLabel: string;
   poolType?: string;
+  tiebreakerColumnHeader?: string;
+  tiebreakerActualShotsOnGoal?: number | null;
+  tiebreakerActualPoints?: number | null;
+  tiebreakerMatchup?: TiebreakerMatchupGame | null;
   games: GameSummary[];
-  players: GridPlayerRow[];
+  players: (GridPlayerRow & {
+    tiebreakerShotsOnGoalGuess?: number | null;
+    tiebreakerPointsGuess?: number | null;
+  })[];
 }
 
 function authedFetch<T>(url: string): Promise<T> {
@@ -263,6 +275,12 @@ export function CrazyEightsLiveBoard({
 
   const effectivePoolType = poolType ?? gridData?.poolType ?? "crazy_8s";
   const isMultiplier = isFastBreakMultiplierPoolType(effectivePoolType);
+  const showTbCol =
+    (isNhl || isNba) && !isMultiplier && !!gridData?.tiebreakerColumnHeader;
+  const tbSport = isNba ? "nba" : "nhl";
+  const tbActual = isNba
+    ? gridData?.tiebreakerActualPoints
+    : gridData?.tiebreakerActualShotsOnGoal;
 
   const gamesById = useMemo(() => {
     return new Map((gridData?.games ?? []).map((g) => [g.id, g]));
@@ -286,11 +304,12 @@ export function CrazyEightsLiveBoard({
         userId: p.userId,
         name: p.displayName || p.username,
         picks: p.picks,
+        tiebreakerGuess: isNba ? p.tiebreakerPointsGuess : p.tiebreakerShotsOnGoalGuess,
         periodPoints: computeCrazyEightsLivePeriodPoints(p.picks, gamesById, effectivePoolType),
       }))
       .sort((x, y) => y.periodPoints - x.periodPoints);
     return ranked.map((r, i) => ({ ...r, rank: i + 1 }));
-  }, [gridData?.players, gamesById, effectivePoolType]);
+  }, [gridData?.players, gamesById, effectivePoolType, isNba]);
 
   const liveCount = displayGames.filter((g) => g.status === "in_progress").length;
   const me = rows.find((r) => r.userId === currentUserId);
@@ -419,7 +438,13 @@ export function CrazyEightsLiveBoard({
       <div ref={scrollRef} className="overflow-x-auto overflow-y-visible [scrollbar-width:thin]">
         <table
           className="w-full border-collapse text-sm"
-          style={{ minWidth: STICKY_PLAYER_W + displayGames.length * GAME_COL_MIN + 56 }}
+          style={{
+            minWidth:
+              STICKY_PLAYER_W
+              + displayGames.length * GAME_COL_MIN
+              + 56
+              + (showTbCol ? 92 : 0),
+          }}
         >
           <thead className={cn("z-20", a.stickyBg)}>
             <tr className="border-b border-white/[0.08]">
@@ -436,6 +461,17 @@ export function CrazyEightsLiveBoard({
                   <GameHeader game={game} accent={accent} />
                 </th>
               ))}
+              {showTbCol && gridData?.tiebreakerColumnHeader && (
+                <th className="align-bottom font-normal px-1 pb-1">
+                  <TiebreakerStandingsColumnHeader
+                    sport={tbSport}
+                    matchup={gridData.tiebreakerMatchup ?? null}
+                    headerFallback={gridData.tiebreakerColumnHeader}
+                    actual={tbActual}
+                    className="border-l-yellow-500/25 text-yellow-300/90 max-w-[5.5rem]"
+                  />
+                </th>
+              )}
               <th
                 className={cn(
                   "sticky right-0 z-30 text-right align-bottom pb-1 pl-1 pr-2",
@@ -517,6 +553,14 @@ export function CrazyEightsLiveBoard({
                       </td>
                     );
                   })}
+                  {showTbCol && (
+                    <td className="py-1.5 px-1 text-center align-middle">
+                      <TiebreakerStandingsColumnGuess
+                        guess={row.tiebreakerGuess}
+                        className="text-yellow-300/90"
+                      />
+                    </td>
+                  )}
                   <td
                     className={cn(
                       "sticky right-0 z-10 py-2 pl-1 pr-2 text-right align-middle",

@@ -14,6 +14,11 @@ import {
   useGetPoolPickStatus,
 } from "@workspace/api-client-react";
 import { PickStatusIndicator } from "@/components/PickStatusIndicator";
+import {
+  TiebreakerStandingsColumnGuess,
+  TiebreakerStandingsColumnHeader,
+} from "@/components/TiebreakerStandingsColumn";
+import type { TiebreakerMatchupGame } from "@/components/TiebreakerGuessDialogUi";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -48,6 +53,8 @@ interface PlayerRow {
   username: string;
   displayName: string | null;
   picks: Record<string, PlayerPick>;
+  tiebreakerShotsOnGoalGuess?: number | null;
+  tiebreakerPointsGuess?: number | null;
 }
 
 interface GridResponse {
@@ -55,6 +62,10 @@ interface GridResponse {
   dateLabel: string;
   simulatedDate?: string;
   poolType?: string;
+  tiebreakerColumnHeader?: string;
+  tiebreakerActualShotsOnGoal?: number | null;
+  tiebreakerActualPoints?: number | null;
+  tiebreakerMatchup?: TiebreakerMatchupGame | null;
   games: GameSummary[];
   players: PlayerRow[];
 }
@@ -267,6 +278,12 @@ export function CrazyEightsGrid({
   const displayGames = (data?.games ?? []).filter((g) => pickedGameIds.has(g.id));
   const poolType = data?.poolType ?? "crazy_8s";
   const isMultiplier = poolType === "fast_break_multiplier";
+  const showTbCol =
+    (isNhl || isNba) && !isMultiplier && !!data?.tiebreakerColumnHeader;
+  const tbSport = isNba ? "nba" : "nhl";
+  const tbActual = isNba
+    ? data?.tiebreakerActualPoints
+    : data?.tiebreakerActualShotsOnGoal;
 
   if (isLoading) {
     return (
@@ -346,6 +363,16 @@ export function CrazyEightsGrid({
                     <GameHeader game={game} />
                   </th>
                 ))}
+                {showTbCol && data?.tiebreakerColumnHeader && (
+                  <th className="px-1 py-2 border-r border-border/20 min-w-[5.5rem]">
+                    <TiebreakerStandingsColumnHeader
+                      sport={tbSport}
+                      matchup={data.tiebreakerMatchup ?? null}
+                      headerFallback={data.tiebreakerColumnHeader}
+                      actual={tbActual}
+                    />
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -379,6 +406,13 @@ export function CrazyEightsGrid({
                         <PickCell pick={player.picks[game.id]} game={game} poolType={poolType} />
                       </td>
                     ))}
+                    {showTbCol && (
+                      <td className="px-1 py-1 border-r border-border/20 align-middle">
+                        <TiebreakerStandingsColumnGuess
+                          guess={isNba ? player.tiebreakerPointsGuess : player.tiebreakerShotsOnGoalGuess}
+                        />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
