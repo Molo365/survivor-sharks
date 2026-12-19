@@ -607,7 +607,7 @@ export function CrazyEightsLeaderboard({
                 ? nhlData?.tiebreakerActualPoints
                 : nhlData?.tiebreakerActualShotsOnGoal;
               const rowGrid = showTb
-                ? "grid-cols-[2.25rem_minmax(0,1fr)_2.5rem_3.25rem_minmax(4.5rem,5.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.15fr)_minmax(8rem,1fr)_4rem_minmax(5rem,5.75rem)]"
+                ? "grid-cols-[2.25rem_minmax(0,1fr)_2.5rem_3rem_minmax(5.75rem,6.75rem)] sm:grid-cols-[2.5rem_minmax(0,1.15fr)_minmax(8rem,1fr)_4rem_minmax(5rem,5.75rem)]"
                 : "grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(3.5rem,4.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(9rem,1fr)_4.5rem]";
               return (
                 <>
@@ -627,6 +627,7 @@ export function CrazyEightsLeaderboard({
                     {showTb && nhlData.tiebreakerColumnHeader && (
                       <TiebreakerStandingsColumnHeader
                         sport={tbSport}
+                        layout="stacked"
                         matchup={nhlData.tiebreakerMatchup ?? null}
                         headerFallback={nhlData.tiebreakerColumnHeader}
                         actual={tbActual}
@@ -698,6 +699,7 @@ export function CrazyEightsLeaderboard({
                           {showTb && (
                             <TiebreakerStandingsColumnGuess
                               guess={isNba ? player.tiebreakerPointsGuess : player.tiebreakerShotsOnGoalGuess}
+                              className="min-w-[5.75rem] sm:min-w-[2.25rem]"
                             />
                           )}
                         </div>
