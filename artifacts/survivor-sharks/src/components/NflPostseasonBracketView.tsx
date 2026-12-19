@@ -24,6 +24,11 @@ import { cn } from "@/lib/utils";
 import { InviteCodeCard } from "@/components/InviteCodeCard";
 import { NflBracketPickGrid } from "@/components/NflBracketPickGrid";
 import { getNflBracketPickVisualState } from "@/lib/nflBracketPickState";
+import {
+  bracketBlueprint,
+  nflBracketEligiblePickTeams,
+  parseNflFieldFromNames,
+} from "@/lib/nflBracketEligibility";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
 
 const ROUND_LABELS: Record<string, string> = {
@@ -33,16 +38,6 @@ const ROUND_LABELS: Record<string, string> = {
   super_bowl: "Super Bowl",
 };
 const ROUND_ORDER = ["wild_card", "divisional", "conference_championship", "super_bowl"];
-
-const WC_FEEDERS: Record<string, string[]> = {
-  AFC_DIV_1SEED: ["AFC_WC_27", "AFC_WC_36", "AFC_WC_45"],
-  AFC_DIV_OTHER: ["AFC_WC_27", "AFC_WC_36", "AFC_WC_45"],
-  NFC_DIV_1SEED: ["NFC_WC_27", "NFC_WC_36", "NFC_WC_45"],
-  NFC_DIV_OTHER: ["NFC_WC_27", "NFC_WC_36", "NFC_WC_45"],
-  AFC_CC: ["AFC_DIV_1SEED", "AFC_DIV_OTHER"],
-  NFC_CC: ["NFC_DIV_1SEED", "NFC_DIV_OTHER"],
-  SUPER_BOWL: ["AFC_CC", "NFC_CC"],
-};
 
 type Leader = { userId: number; username?: string; displayName?: string; rank?: number; points?: number };
 
@@ -172,8 +167,10 @@ export function NflPostseasonBracketView({
         void refresh();
         toast({ title: "Bracket submitted", description: "All 13 playoff games have been saved." });
       },
-      onError: () =>
-        toast({ title: "Could not save bracket", variant: "destructive" }),
+      onError: (err: unknown) => {
+        const message = err instanceof Error ? err.message : "Please review your picks and try again.";
+        toast({ title: "Could not save bracket", description: message, variant: "destructive" });
+      },
     },
   });
   const simulateNext = useSimulateNflBracketNextRound({
@@ -185,16 +182,21 @@ export function NflPostseasonBracketView({
 
   const rounds = useMemo(() => data?.rounds ?? [], [data]);
   const eliminatedTeams = useMemo(() => new Set(data?.eliminatedTeams ?? []), [data?.eliminatedTeams]);
-  const eligibleTeamsBySlot = useMemo(
-    () =>
-      Object.fromEntries(
-        rounds.map((game) => {
-          const projected = (WC_FEEDERS[game.gameId] ?? []).map((slot) => picks[slot]).filter(Boolean);
-          return [game.gameId, [...new Set([...(game.eligibleTeams ?? []), ...projected])]];
-        }),
-      ),
-    [picks, rounds],
-  );
+  const eligibleTeamsBySlot = useMemo(() => {
+    const field = parseNflFieldFromNames(data?.field ?? []);
+    if (!field) {
+      return Object.fromEntries(rounds.map((game) => [game.gameId, game.eligibleTeams ?? []]));
+    }
+    const slots = bracketBlueprint(field);
+    const predicted = new Map(Object.entries(picks));
+    return Object.fromEntries(
+      rounds.map((game) => {
+        const slot = slots.find((row) => row.gameSlot === game.gameId);
+        if (!slot) return [game.gameId, game.eligibleTeams ?? []];
+        return [game.gameId, nflBracketEligiblePickTeams(slot, predicted, field)];
+      }),
+    );
+  }, [data?.field, picks, rounds]);
   const pickedCount = rounds.filter((g) => picks[g.gameId]).length;
   const leaderboard = (Array.isArray(rawLeaderboard) ? rawLeaderboard : []) as Leader[];
 

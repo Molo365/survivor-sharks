@@ -1,6 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { bracketBlueprint, resolveNflBracketSlotTeams, type NflField } from "./nfl-bracket";
+import {
+  bracketBlueprint,
+  nflBracketEligiblePickTeams,
+  resolveNflBracketSlotTeams,
+  type NflField,
+} from "./nfl-bracket";
 
 const TEST_FIELD: NflField = {
   AFC: ["A1", "A2", "A3", "A4", "A5", "A6", "A7"],
@@ -29,5 +34,19 @@ describe("resolveNflBracketSlotTeams reseeding", () => {
     const divOther = bracketBlueprint(TEST_FIELD).find((slot) => slot.gameSlot === "AFC_DIV_OTHER")!;
     const [home, away] = resolveNflBracketSlotTeams(divOther, winners, TEST_FIELD);
     assert.deepEqual([home, away], ["A3", "A4"]);
+  });
+});
+
+describe("nflBracketEligiblePickTeams", () => {
+  it("limits divisional picks to reseeded matchups", () => {
+    const predicted = new Map<string, string>([
+      ["AFC_WC_27", "A7"],
+      ["AFC_WC_36", "A3"],
+      ["AFC_WC_45", "A4"],
+    ]);
+    const divOther = bracketBlueprint(TEST_FIELD).find((slot) => slot.gameSlot === "AFC_DIV_OTHER")!;
+    const eligible = nflBracketEligiblePickTeams(divOther, predicted, TEST_FIELD);
+    assert.deepEqual(eligible, ["A3", "A4"]);
+    assert.equal(eligible.includes("A7"), false);
   });
 });

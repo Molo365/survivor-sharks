@@ -19,12 +19,14 @@ import {
   getNflTeamAbbreviation,
   getNflTeamLogoUrl,
   matchLiveGameToSlot,
+  nflBracketEligiblePickTeams,
   NFL_BRACKET_SLOTS,
   NFL_ROUND_POINTS,
   resolveNflBracketSlotTeams,
   SANDBOX_NFL_FIELD,
   type NflBracketGame,
 } from "../lib/nfl-bracket";
+import { logger } from "../lib/logger";
 import { isNflBracketLocked } from "../lib/nfl-bracket-lock";
 import {
   buildLabeledPickConfirmationItems,
@@ -89,12 +91,7 @@ function cards(
       if (current?.team2 === team) return current.team2LogoUrl;
       return getNflTeamLogoUrl(team);
     };
-    const eligibleTeams = [
-      slot.fixedTeam1,
-      slot.fixedTeam2,
-      slot.feederSlot1 ? pickMap.get(slot.feederSlot1) : null,
-      slot.feederSlot2 ? pickMap.get(slot.feederSlot2) : null,
-    ].filter((team): team is string => Boolean(team));
+    const eligibleTeams = nflBracketEligiblePickTeams(slot, pickMap, field);
     return {
       gameId: gameSlot,
       gameSlot,
@@ -146,7 +143,16 @@ async function submitPicks(req: any, res: any) {
   const ctx = await getContext(req, res); if (!ctx) return;
   const picks = (req.body as { picks?: unknown }).picks;
   if (!Array.isArray(picks) || !picks.length) { res.status(400).json({ error: "picks must be a non-empty array" }); return; }
-  const postseason = await fetchNflPostseasonGames(ctx.pool.season);
+  let postseason: NflBracketGame[] = [];
+  if (!ctx.pool.sandboxMode) {
+    try {
+      postseason = await fetchNflPostseasonGames(ctx.pool.season);
+    } catch (err) {
+      logger.error({ poolId: ctx.poolId, season: ctx.pool.season, err }, "NFL bracket submit: postseason fetch failed");
+      res.status(503).json({ error: "Playoff schedule is unavailable; try again shortly." });
+      return;
+    }
+  }
   if (await pickLocked(ctx, postseason)) {
     res.status(400).json({ error: "The NFL bracket is locked; all picks were due before the first Wild Card kickoff" });
     return;
@@ -160,25 +166,27 @@ async function submitPicks(req: any, res: any) {
   const saved = await db.select().from(nflBracketPicksTable).where(and(eq(nflBracketPicksTable.poolId, ctx.poolId), eq(nflBracketPicksTable.userId, req.user.id)));
   const predicted = new Map(saved.map((p) => [p.gameSlot, p.predictedWinner]));
   for (const pick of picks as Array<any>) predicted.set(pick.gameId, pick.predictedWinner);
-  const resultWinners = new Map<string, string>();
   for (const pick of picks as Array<any>) {
+    if (typeof pick.predictedWinner !== "string" || !pick.predictedWinner.trim()) {
+      res.status(400).json({ error: "Each pick must include a predicted winner" });
+      return;
+    }
     const slot = slots.find((row) => row.gameSlot === pick.gameId);
     if (!slot) { res.status(400).json({ error: "Each pick must target a canonical bracket game slot" }); return; }
-    const [team1, team2] = resolveNflBracketSlotTeams(slot, resultWinners, field);
-    const teams = [...new Set([
-      slot.fixedTeam1,
-      slot.fixedTeam2,
-      team1,
-      team2,
-      slot.feederSlot1 ? predicted.get(slot.feederSlot1) : null,
-      slot.feederSlot2 ? predicted.get(slot.feederSlot2) : null,
-    ].filter(Boolean))];
-    if (!teams.includes(pick.predictedWinner)) {
-      res.status(400).json({ error: "Each pick must use an eligible team for that game" });
+    const eligible = nflBracketEligiblePickTeams(slot, predicted, field);
+    if (!eligible.length) {
+      res.status(400).json({ error: "Complete earlier rounds so this matchup can be resolved before picking it" });
+      return;
+    }
+    if (!eligible.includes(pick.predictedWinner)) {
+      res.status(400).json({
+        error: `Pick for ${pick.gameId} must be one of: ${eligible.join(" or ")}`,
+      });
       return;
     }
   }
   let pickConfirmation: ReturnType<typeof makePickConfirmation> | null = null;
+  try {
   await db.transaction(async (tx) => {
     await tx.insert(nflBracketPicksTable).values((picks as Array<any>).map((pick) => {
       const slot = slots.find((row) => row.gameSlot === pick.gameId)!;
@@ -219,6 +227,15 @@ async function submitPicks(req: any, res: any) {
       });
     }
   });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error({ poolId: ctx.poolId, userId: req.user!.id, err }, "NFL bracket pick save failed");
+    if (/nfl_bracket_picks|relation .* does not exist/i.test(message)) {
+      res.status(503).json({ error: "NFL bracket picks are not available on this server yet. Contact support." });
+      return;
+    }
+    throw err;
+  }
   if (pickConfirmation) {
     deliverPickConfirmation(pickConfirmation, { poolId: ctx.poolId, userId: req.user!.id, sport: ctx.pool.sport });
   }
