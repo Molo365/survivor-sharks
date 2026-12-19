@@ -1316,7 +1316,7 @@ export default function CreatePool() {
           }),
           ...(prizeStructure.length > 0 && { prizeStructure }),
           ...((values.poolType === "nfl_confidence" || values.poolType === "nfl_confidence_weekly" || values.poolType === "pickem_season" || values.poolType === "nba_ats" ||
-            values.poolType === "mlb_bracket" ||
+            values.poolType === "mlb_bracket" || values.poolType === "nfl_bracket" ||
             (values.sport === PoolInputSport.mlb && (values.poolType === "pickem" || values.poolType === "crazy_8s")) ||
             (values.sport === PoolInputSport.nhl && values.poolType === "season") ||
             (values.sport === PoolInputSport.nba && values.poolType === "season") ||
