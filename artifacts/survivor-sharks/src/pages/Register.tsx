@@ -74,6 +74,7 @@ export default function Register() {
             localStorage.setItem("auth_token", data.token);
           }
           if (data?.user) {
+            queryClient.clear();
             queryClient.setQueryData(getGetMeQueryKey(), data.user);
           }
 

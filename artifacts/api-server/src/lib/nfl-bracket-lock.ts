@@ -1,5 +1,5 @@
-import { db, nflBracketResultsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, nflBracketPicksTable, nflBracketResultsTable } from "@workspace/db";
+import { and, count, eq } from "drizzle-orm";
 import { fetchNflPostseasonGames } from "./nfl-bracket";
 import { logger } from "./logger";
 
@@ -33,6 +33,7 @@ export async function isNflBracketLocked(
   season: number,
   sandboxMode: boolean | null,
   games?: Awaited<ReturnType<typeof fetchNflPostseasonGames>>,
+  userId?: number,
 ): Promise<boolean> {
   if (sandboxMode) {
     const result = await db
@@ -40,7 +41,16 @@ export async function isNflBracketLocked(
       .from(nflBracketResultsTable)
       .where(eq(nflBracketResultsTable.poolId, poolId))
       .limit(1);
-    return result.length > 0;
+    if (result.length === 0) return false;
+    // Sandbox sim starts grading — but let new members submit their first bracket after join.
+    if (userId != null) {
+      const [saved] = await db
+        .select({ n: count() })
+        .from(nflBracketPicksTable)
+        .where(and(eq(nflBracketPicksTable.poolId, poolId), eq(nflBracketPicksTable.userId, userId)));
+      if (Number(saved?.n ?? 0) === 0) return false;
+    }
+    return true;
   }
 
   const state = await getNflBracketPlayoffStartState(season, games);

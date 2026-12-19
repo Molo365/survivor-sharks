@@ -30,6 +30,7 @@ import {
   parseNflFieldFromNames,
 } from "@/lib/nflBracketEligibility";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { useAuth } from "@/contexts/AuthContext";
 
 const ROUND_LABELS: Record<string, string> = {
   wild_card: "Wild Card",
@@ -133,8 +134,13 @@ export function NflPostseasonBracketView({
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const nflBracketQueryKey = useMemo(
+    () => [...getGetNflBracketQueryKey(poolId), user?.id ?? "guest"] as const,
+    [poolId, user?.id],
+  );
   const { data, isLoading, error } = useGetNflBracket(poolId, {
-    query: { queryKey: getGetNflBracketQueryKey(poolId), staleTime: 0 },
+    query: { queryKey: nflBracketQueryKey, staleTime: 0, enabled: !!user?.id },
   });
   const { data: rawLeaderboard, isLoading: leaderboardLoading } = useGetNflBracketLeaderboard(poolId, {
     query: { queryKey: getGetNflBracketLeaderboardQueryKey(poolId) },
@@ -152,11 +158,11 @@ export function NflPostseasonBracketView({
         game.pick?.predictedWinner ? [[game.gameId, game.pick.predictedWinner]] : [],
       ),
     ));
-  }, [data]);
+  }, [data, user?.id]);
 
   const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getGetNflBracketQueryKey(poolId) }),
+      queryClient.invalidateQueries({ queryKey: nflBracketQueryKey }),
       queryClient.invalidateQueries({ queryKey: getGetNflBracketLeaderboardQueryKey(poolId) }),
       queryClient.invalidateQueries({ queryKey: getGetNflBracketGridQueryKey(poolId) }),
     ]);
@@ -254,17 +260,19 @@ export function NflPostseasonBracketView({
           <Button
             data-testid="button-submit-nfl-bracket"
             disabled={!editable || pickedCount !== rounds.length || saving}
-            onClick={() =>
-              submit.mutate({
-                poolId,
-                data: {
-                  picks: rounds.map((game) => ({
+            onClick={() => {
+              const payload = rounds
+                .map((game) => {
+                  const predictedWinner = picks[game.gameId]?.trim();
+                  if (!predictedWinner) return null;
+                  return {
                     gameId: game.gameId as NflBracketPickInputGameId,
-                    predictedWinner: picks[game.gameId],
-                  } satisfies NflBracketPickInput)),
-                },
-              })
-            }
+                    predictedWinner,
+                  } satisfies NflBracketPickInput;
+                })
+                .filter((pick): pick is NflBracketPickInput => pick !== null);
+              submit.mutate({ poolId, data: { picks: payload } });
+            }}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
             Submit bracket

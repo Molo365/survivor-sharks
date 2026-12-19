@@ -80,6 +80,7 @@ export default function Login() {
             localStorage.setItem("auth_token", data.token);
           }
           if (data?.user) {
+            queryClient.clear();
             queryClient.setQueryData(getGetMeQueryKey(), data.user);
           }
           const pendingCode = getPendingInviteCode(location);
