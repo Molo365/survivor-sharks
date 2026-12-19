@@ -1,4 +1,6 @@
-const ESPN_NBA_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
+
+const ESPN_NBA_SUMMARY = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/basketball/nba/summary`;
 
 interface NbaTiebreakerStats {
   totalPoints: number | null;
@@ -20,7 +22,7 @@ interface NbaTiebreakerStats {
  */
 export async function fetchNbaTiebreakerStats(eventId: string): Promise<NbaTiebreakerStats> {
   try {
-    const res = await fetch(`${ESPN_NBA_SUMMARY}?event=${eventId}`, {
+    const res = await espnHttpFetch(`${ESPN_NBA_SUMMARY}?event=${eventId}`, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return { totalPoints: null, threePointersMade: null };

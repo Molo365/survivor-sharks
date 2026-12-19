@@ -1,4 +1,6 @@
-const ESPN_NHL_SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary";
+import { ESPN_SITE_API_ORIGIN, espnHttpFetch } from "./espn-http";
+
+const ESPN_NHL_SUMMARY = `${ESPN_SITE_API_ORIGIN}/apis/site/v2/sports/hockey/nhl/summary`;
 
 interface NhlTiebreakerStats {
   shotsOnGoal: number | null;
@@ -15,7 +17,7 @@ interface NhlTiebreakerStats {
  */
 export async function fetchNhlTiebreakerStats(eventId: string): Promise<NhlTiebreakerStats> {
   try {
-    const res = await fetch(`${ESPN_NHL_SUMMARY}?event=${eventId}`, {
+    const res = await espnHttpFetch(`${ESPN_NHL_SUMMARY}?event=${eventId}`, {
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return { shotsOnGoal: null, penaltyMinutes: null };
