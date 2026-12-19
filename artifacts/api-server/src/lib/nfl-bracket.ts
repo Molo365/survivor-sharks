@@ -123,6 +123,19 @@ function wildCardWinners(
 }
 
 /** Resolves matchup teams for a canonical slot using feeder winners and NFL reseeding rules. */
+/** Teams a member may pick for a slot given their bracket (Wild Card fixed matchups; later rounds from reseeding). */
+export function nflBracketEligiblePickTeams(
+  slot: NflBracketSlotSource & { round: string },
+  predictedWinners: Map<string, string>,
+  field: NflField,
+): string[] {
+  if (slot.round === "wild_card") {
+    return [slot.fixedTeam1, slot.fixedTeam2].filter((team): team is string => Boolean(team));
+  }
+  const [team1, team2] = resolveNflBracketSlotTeams(slot, predictedWinners, field);
+  return [team1, team2].filter((team): team is string => Boolean(team));
+}
+
 export function resolveNflBracketSlotTeams(
   slot: NflBracketSlotSource,
   winners: Map<string, string>,
