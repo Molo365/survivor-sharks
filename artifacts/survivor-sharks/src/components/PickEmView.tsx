@@ -1444,8 +1444,9 @@ function WeeklyLeaderboard({
   const tbGuess = (entry: PickEmLeaderboardEntry) =>
     tiebreakerSport === "nba" ? entry.tiebreakerPointsGuess : entry.tiebreakerShotsOnGoalGuess;
 
-  /** Short slates (CL matchdays, Fri–Mon): one mobile row with name + day chips + total. */
-  const mobileInlineDays = days.length <= 4 && !tbCol;
+  /** Short slates (CL matchdays, Fri–Mon, NHL Sat–Sun): one mobile row with name + day chips + total. */
+  const mobileInlineDays = days.length <= 4 && (days.length <= 2 || !tbCol);
+  const mobileRowTight = mobileInlineDays && !!tbCol && days.length === 2;
 
   function renderWeekTotal(entry: PickEmLeaderboardEntry, pct: number | null, compact?: boolean) {
     const inner = (
@@ -1494,7 +1495,9 @@ function WeeklyLeaderboard({
     const isToday = date === todayEt;
     const isCellOpen = isPanelOpen && openCell?.date === date;
     const compact = layout === "inline";
-    const cellSize = compact ? "w-7 h-7" : "w-9 h-9";
+    const cellSize = compact
+      ? (mobileRowTight ? "w-6 h-6" : "w-7 h-7")
+      : "w-9 h-9";
 
     const cellInner = day ? (() => {
       const allCorrect = day.correct === day.picked && day.picked > 0;
@@ -1609,7 +1612,9 @@ function WeeklyLeaderboard({
                 </span>
                 <span className={cn(
                   "font-medium truncate min-w-0",
-                  mobileInlineDays ? "text-xs flex-1 max-w-[38%]" : "text-sm flex-1",
+                  mobileInlineDays
+                    ? cn("text-xs flex-1", mobileRowTight ? "max-w-[28%] sm:max-w-[34%]" : "max-w-[38%]")
+                    : "text-sm flex-1",
                   isMe ? "text-primary" : "text-foreground",
                 )}>
                   <PickStatusIndicator status={pickStatusByUserId.get(entry.userId)} className={cn("align-middle", mobileInlineDays ? "mr-1" : "mr-1.5")} />
@@ -1631,14 +1636,17 @@ function WeeklyLeaderboard({
                   )}
                 </span>
                 {mobileInlineDays ? (
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  <div className={cn("flex items-center shrink-0", mobileRowTight ? "gap-px" : "gap-0.5")}>
                     {days.map((date) => renderDayControl(entry, date, breakdownMap, isPanelOpen, "inline"))}
                   </div>
                 ) : null}
-                <div className={cn("flex items-center shrink-0", mobileInlineDays ? "gap-1 ml-auto text-right" : "gap-3")}>
-                  {renderWeekTotal(entry, pct, mobileInlineDays)}
+                <div className={cn("flex items-center shrink-0", mobileInlineDays ? "gap-0.5 ml-auto text-right" : "gap-3")}>
+                  {renderWeekTotal(entry, pct, mobileInlineDays || mobileRowTight)}
                   {tbCol && tiebreakerColumnHeader && (
-                    <TiebreakerStandingsColumnGuess guess={tbGuess(entry)} className="min-w-[2.75rem]" />
+                    <TiebreakerStandingsColumnGuess
+                      guess={tbGuess(entry)}
+                      className={mobileRowTight ? "min-w-[2.25rem] scale-[0.92] origin-right" : "min-w-[2.75rem]"}
+                    />
                   )}
                 </div>
               </div>
