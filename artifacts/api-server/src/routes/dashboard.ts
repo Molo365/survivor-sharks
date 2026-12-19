@@ -14,6 +14,7 @@ import {
   groupStageResultsTable,
   wcBracketPicksTable,
   mlbBracketPicksTable,
+  nflBracketPicksTable,
 } from "@workspace/db";
 import { eq, and, sql, gte, lte, inArray, or, isNotNull, gt } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
@@ -40,6 +41,8 @@ import { getMlsConfiguredPeriod, isMlsWeeklyPreStart } from "../lib/mls-weekly-p
 import { resolveChampionsLeaguePeriodContext } from "../lib/champions-league-pool-period";
 import { getMlbBracketPickPoints, MLB_BRACKET_SLOTS, MLB_MAX_SCORE } from "../lib/mlb-bracket";
 import { isMlbBracketLocked } from "../lib/mlb-bracket-lock";
+import { getNflBracketPickPoints, NFL_BRACKET_SLOTS, NFL_MAX_SCORE } from "../lib/nfl-bracket";
+import { isNflBracketLocked } from "../lib/nfl-bracket-lock";
 import { getMlbHighHeatDailyStatus } from "../lib/mlb-high-heat-status";
 import { nbaAtsPeriodPickStatus } from "../lib/nba-ats-picks";
 import { scoreNhlDivisionPositions } from "../lib/nhl-scoring";
@@ -168,7 +171,7 @@ function scoreNdpDivision(
 }
 
 const SURVIVOR_TYPES = new Set(["season", "weekly", "mid_season"]);
-const SUPPORTED_TYPES = ["pickem", "season", "weekly", "mid_season", "pickem_season", "nfl_confidence", "nfl_confidence_weekly", "nfl_division_predictor", "nhl_division_predictor", "group_stage_predictor", "wc_bracket", "mlb_bracket", "crazy_8s", "fast_break_multiplier", "nba_ats"];
+const SUPPORTED_TYPES = ["pickem", "season", "weekly", "mid_season", "pickem_season", "nfl_confidence", "nfl_confidence_weekly", "nfl_division_predictor", "nhl_division_predictor", "group_stage_predictor", "wc_bracket", "mlb_bracket", "nfl_bracket", "crazy_8s", "fast_break_multiplier", "nba_ats"];
 
 function computeRank<T extends { score: number }>(rows: T[], userId: number): number {
   if (rows.length === 0) return 0;
@@ -1018,6 +1021,50 @@ router.get("/pickem-stats", requireAuth, async (req, res) => {
         const mine = rows.find(r => r.userId === userId);
         const hasAllPicks = (mine?.picked ?? 0) >= MLB_BRACKET_SLOTS.length;
         return { poolId: pool.id, poolType, lastWinners: null, myStanding: { rank: computeRank(rows, userId), isTied: computeIsTied(rows, userId), correct: mine?.correct ?? 0, picked: mine?.picked ?? 0, hasPicks: Boolean(mine?.picked), status: !hasAllPicks && locked ? "closed" : null, eliminatedWeek: null, score: mine?.score ?? null, maxScore: MLB_MAX_SCORE }, poolName: pool.name, sport: pool.sport as string, totalPlayers: memberCountMap.get(pool.id) ?? 0 };
+      }
+
+      if (poolType === "nfl_bracket") {
+        const [picks, locked] = await Promise.all([
+          db.select({
+            userId: nflBracketPicksTable.userId,
+            round: nflBracketPicksTable.round,
+            winnerCorrect: nflBracketPicksTable.winnerCorrect,
+          }).from(nflBracketPicksTable).where(eq(nflBracketPicksTable.poolId, pool.id)),
+          isNflBracketLocked(pool.id, pool.season, pool.sandboxMode),
+        ]);
+        const picksByUser = new Map<number, typeof picks>();
+        for (const pick of picks) {
+          const userPicks = picksByUser.get(pick.userId) ?? [];
+          userPicks.push(pick);
+          picksByUser.set(pick.userId, userPicks);
+        }
+        const rows = [...picksByUser.entries()].map(([uid, userPicks]) => ({
+          userId: uid,
+          score: userPicks.reduce((sum, pick) => sum + getNflBracketPickPoints(pick.round, pick.winnerCorrect), 0),
+          correct: userPicks.filter((pick) => pick.winnerCorrect === true).length,
+          picked: userPicks.length,
+        }));
+        const mine = rows.find((r) => r.userId === userId);
+        const hasAllPicks = (mine?.picked ?? 0) >= NFL_BRACKET_SLOTS.length;
+        return {
+          poolId: pool.id,
+          poolType,
+          lastWinners: null,
+          myStanding: {
+            rank: computeRank(rows, userId),
+            isTied: computeIsTied(rows, userId),
+            correct: mine?.correct ?? 0,
+            picked: mine?.picked ?? 0,
+            hasPicks: Boolean(mine?.picked),
+            status: !hasAllPicks && locked ? "closed" : null,
+            eliminatedWeek: null,
+            score: mine?.score ?? null,
+            maxScore: NFL_MAX_SCORE,
+          },
+          poolName: pool.name,
+          sport: pool.sport as string,
+          totalPlayers: memberCountMap.get(pool.id) ?? 0,
+        };
       }
 
       // ── Crazy 8's / Fast Break Multiplier (weekly scoring) ───────────────────

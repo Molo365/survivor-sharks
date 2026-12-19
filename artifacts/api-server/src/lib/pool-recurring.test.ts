@@ -8,6 +8,7 @@ import {
 
 test("defaults MLB postseason brackets to non-recurring", () => {
   assert.equal(resolveIsRecurringOnCreate("mlb_bracket", undefined), false);
+  assert.equal(resolveIsRecurringOnCreate("nfl_bracket", undefined), false);
   assert.equal(resolveIsRecurringOnCreate("wc_bracket", undefined), false);
 });
 

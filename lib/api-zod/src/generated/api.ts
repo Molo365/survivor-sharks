@@ -274,7 +274,7 @@ export const ListPoolsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "startWeek": zod.number().nullish(),
   "initialPeriodStart": zod.coerce.date().nullish(),
   "description": zod.string().nullish(),
@@ -325,7 +325,7 @@ export const createPoolBodyPickemScoringModeDefault = `straight`;
 export const CreatePoolBody = zod.object({
   "name": zod.string(),
   "sport": zod.enum(['nfl', 'mlb', 'nba', 'nhl', 'fifa', 'worldcup', 'intl', 'mls', 'superleague', 'championsleague']),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']).default(createPoolBodyPoolTypeDefault),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']).default(createPoolBodyPoolTypeDefault),
   "startWeek": zod.number().optional().describe('Starting week for mid_season pools (required when poolType is mid_season)'),
   "initialPeriodStart": zod.coerce.date().optional().describe('MLB weekly Pick-Em only: Monday calendar date for the pool\'s first period'),
   "description": zod.string().optional(),
@@ -363,7 +363,7 @@ export const JoinPoolResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "startWeek": zod.number().nullish(),
   "initialPeriodStart": zod.coerce.date().nullish(),
   "description": zod.string().nullish(),
@@ -439,7 +439,7 @@ export const ListPastPoolsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "currentWeek": zod.number(),
   "season": zod.number(),
   "memberCount": zod.number(),
@@ -464,7 +464,7 @@ export const GetPoolResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "startWeek": zod.number().nullish(),
   "initialPeriodStart": zod.coerce.date().nullish(),
   "description": zod.string().nullish(),
@@ -529,7 +529,7 @@ export const UpdatePoolBody = zod.object({
   "currentWeek": zod.number().optional(),
   "season": zod.number().optional(),
   "isActive": zod.boolean().optional(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']).optional(),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']).optional(),
   "startWeek": zod.number().optional(),
   "doubleElimination": zod.boolean().optional(),
   "pickFrequency": zod.enum(['weekly', 'daily']).optional(),
@@ -545,7 +545,7 @@ export const UpdatePoolResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "startWeek": zod.number().nullish(),
   "initialPeriodStart": zod.coerce.date().nullish(),
   "description": zod.string().nullish(),
@@ -1152,6 +1152,135 @@ export const SimulateMlbBracketFullParams = zod.object({
 
 
 /**
+ * @summary Get NFL postseason bracket cards and current user's upfront picks
+ */
+export const GetNflBracketParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+export const GetNflBracketResponse = zod.object({
+  "field": zod.array(zod.string()),
+  "teamLogos": zod.record(zod.string(), zod.string().nullable()),
+  "eliminatedTeams": zod.array(zod.string()),
+  "isLocked": zod.boolean(),
+  "rounds": zod.array(zod.object({
+  "gameId": zod.string(),
+  "gameSlot": zod.string(),
+  "round": zod.enum(['wild_card', 'divisional', 'conference_championship', 'super_bowl']),
+  "roundLabel": zod.string().optional(),
+  "team1": zod.string().nullish(),
+  "team2": zod.string().nullish(),
+  "team1LogoUrl": zod.string().nullish(),
+  "team2LogoUrl": zod.string().nullish(),
+  "eligibleTeams": zod.array(zod.string()).optional(),
+  "points": zod.number(),
+  "completed": zod.boolean(),
+  "winner": zod.string().nullish(),
+  "visuallyLocked": zod.boolean().optional(),
+  "pick": zod.object({
+  "gameId": zod.string().optional(),
+  "predictedWinner": zod.string().optional(),
+  "winnerCorrect": zod.boolean().nullish()
+}).nullish()
+}))
+})
+
+
+/**
+ * @summary Save upfront NFL bracket predictions
+ */
+export const SubmitNflBracketPicksParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+export const SubmitNflBracketPicksBody = zod.object({
+  "picks": zod.array(zod.object({
+  "gameId": zod.enum(['AFC_WC_27', 'AFC_WC_36', 'AFC_WC_45', 'NFC_WC_27', 'NFC_WC_36', 'NFC_WC_45', 'AFC_DIV_1SEED', 'AFC_DIV_OTHER', 'NFC_DIV_1SEED', 'NFC_DIV_OTHER', 'AFC_CC', 'NFC_CC', 'SUPER_BOWL']),
+  "predictedWinner": zod.string()
+}))
+})
+
+
+/**
+ * @summary Get NFL bracket standings
+ */
+export const GetNflBracketLeaderboardParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Get every member's predictions for all NFL postseason games
+ */
+export const GetNflBracketGridParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+export const GetNflBracketGridResponse = zod.object({
+  "games": zod.array(zod.object({
+  "gameId": zod.string(),
+  "round": zod.enum(['wild_card', 'divisional', 'conference_championship', 'super_bowl']),
+  "roundLabel": zod.string(),
+  "team1": zod.string().nullable(),
+  "team2": zod.string().nullable(),
+  "completed": zod.boolean()
+})),
+  "members": zod.array(zod.object({
+  "userId": zod.number(),
+  "username": zod.string(),
+  "displayName": zod.string().nullish(),
+  "points": zod.number(),
+  "picks": zod.array(zod.object({
+  "gameId": zod.string().optional(),
+  "predictedWinner": zod.string().optional(),
+  "teamAbbreviation": zod.string().optional(),
+  "winnerCorrect": zod.boolean().nullish(),
+  "predictedTeamEliminated": zod.boolean().optional()
+}).nullable())
+}))
+})
+
+
+/**
+ * @summary Get a member's NFL bracket predictions
+ */
+export const GetNflBracketMemberPicksParams = zod.object({
+  "poolId": zod.coerce.number(),
+  "userId": zod.coerce.number()
+})
+
+export const GetNflBracketMemberPicksResponseItem = zod.object({
+  "gameId": zod.string(),
+  "gameSlot": zod.string(),
+  "round": zod.enum(['wild_card', 'divisional', 'conference_championship', 'super_bowl']),
+  "roundLabel": zod.string(),
+  "predictedWinner": zod.string().nullable(),
+  "actualWinner": zod.string().nullable(),
+  "winnerCorrect": zod.boolean().nullable(),
+  "predictedTeamEliminated": zod.boolean(),
+  "pointsEarned": zod.number(),
+  "possiblePoints": zod.number()
+})
+export const GetNflBracketMemberPicksResponse = zod.array(GetNflBracketMemberPicksResponseItem)
+
+
+/**
+ * @summary Advance one sandbox NFL bracket round
+ */
+export const SimulateNflBracketNextRoundParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Complete and grade a sandbox NFL bracket
+ */
+export const SimulateNflBracketFullParams = zod.object({
+  "poolId": zod.coerce.number()
+})
+
+
+/**
  * @summary Get all weekly results for a pool
  */
 export const GetResultsParams = zod.object({
@@ -1687,6 +1816,34 @@ export const GetPickEmLeaderboardResponse = zod.object({
   "tiebreakerPointsDiff": zod.number().nullish().describe('Absolute difference between points guess and actual (null if no actual yet)'),
   "prizeWon": zod.number().nullish().describe('Prize amount won; populated on winning entries once the period is fully graded; null otherwise')
 })),
+  "tournamentEntries": zod.array(zod.object({
+  "rank": zod.number(),
+  "userId": zod.number(),
+  "username": zod.string(),
+  "displayName": zod.string().nullish(),
+  "correct": zod.number(),
+  "picked": zod.number(),
+  "picks": zod.array(zod.object({
+  "gameId": zod.string(),
+  "pickedTeamId": zod.string(),
+  "pickedTeamName": zod.string(),
+  "result": zod.enum(['pending', 'correct', 'incorrect', 'postponed', 'push'])
+})),
+  "dailyBreakdown": zod.array(zod.object({
+  "date": zod.string().describe('YYYY-MM-DD date in ET'),
+  "correct": zod.number(),
+  "picked": zod.number()
+})).optional().describe('Per-day breakdown; present only for weekly pick-em pools'),
+  "tiebreakerRunsGuess": zod.number().nullish().describe('Player\'s tiebreaker runs guess (MLB pools only)'),
+  "tiebreakerStrikeoutsGuess": zod.number().nullish().describe('Player\'s tiebreaker strikeouts guess (MLB pools only)'),
+  "tiebreakerRunsDiff": zod.number().nullish().describe('Absolute difference between runs guess and actual (null if no actual yet)'),
+  "tiebreakerShotsOnGoalGuess": zod.number().nullish().describe('Player\'s tiebreaker shots on goal guess (NHL weekly pools only)'),
+  "tiebreakerPenaltyMinutesGuess": zod.number().nullish().describe('Player\'s tiebreaker penalty minutes guess (NHL weekly pools only)'),
+  "tiebreakerNhlDiff": zod.number().nullish().describe('Combined absolute error |shotsGuess - actualShots| + |pimGuess - actualPim| (null if no actual yet)'),
+  "tiebreakerPointsGuess": zod.number().nullish().describe('Player\'s tiebreaker combined points guess (NBA Pick\'em pools only)'),
+  "tiebreakerPointsDiff": zod.number().nullish().describe('Absolute difference between points guess and actual (null if no actual yet)'),
+  "prizeWon": zod.number().nullish().describe('Prize amount won; populated on winning entries once the period is fully graded; null otherwise')
+})).optional().describe('Champions League pick-em only — cumulative correct\/picked across the full tournament (season prize standings).'),
   "tiebreakerActualRuns": zod.number().nullish().describe('Runs scored in the tiebreaker game (last game on the slate) once final (MLB pools only; null if not applicable or game not yet final)'),
   "tiebreakerActualStrikeouts": zod.number().nullish().describe('Strikeouts in the tiebreaker game (last game on the slate) via MLB Stats API (MLB pools only; null if not applicable, game unmatched, or fetch failed)'),
   "tiebreakerActualShotsOnGoal": zod.number().nullish().describe('Combined shots on goal in the tiebreaker game once underway or final (NHL weekly pools only; null if not applicable or stats unavailable)'),
@@ -2878,7 +3035,7 @@ export const AdminListPoolsResponseItem = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "sport": zod.string(),
-  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket']),
+  "poolType": zod.enum(['season', 'weekly', 'mid_season', 'pickem', 'group_stage_predictor', 'pickem_season', 'nfl_division_predictor', 'nhl_division_predictor', 'dirty_dozen', 'crazy_8s', 'nfl_confidence', 'nfl_confidence_weekly', 'wc_bracket', 'mlb_bracket', 'nfl_bracket']),
   "startWeek": zod.number().nullish(),
   "initialPeriodStart": zod.coerce.date().nullish(),
   "description": zod.string().nullish(),

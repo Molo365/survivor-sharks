@@ -110,7 +110,7 @@ type SportPoolStatus = "open" | "coming_soon" | "paused" | "season_over";
 
 const SPORT_POOL_TYPES: Record<string, string[]> = {
   [PoolInputSport.mlb]: ["crazy_8s", "mlb_bracket"],
-  [PoolInputSport.nfl]: ["season", "nfl_division_predictor", "nfl_confidence", "nfl_confidence_weekly", "pickem_season"],
+  [PoolInputSport.nfl]: ["season", "nfl_division_predictor", "nfl_confidence", "nfl_confidence_weekly", "pickem_season", "nfl_bracket"],
   [PoolInputSport.nba]: ["season", "nba_ats", "crazy_8s", "fast_break_multiplier"],
   [PoolInputSport.nhl]: ["season", "pickem", "crazy_8s", "nhl_division_predictor"],
   [PoolInputSport.worldcup]: ["pickem"],
@@ -129,6 +129,16 @@ const POOL_TYPES = [
     badge: "MLB",
     badgeClass: "bg-red-500/20 text-red-300 border-red-500/30",
     cardClass: "border-red-500/60 bg-[linear-gradient(145deg,rgba(239,68,68,0.08)_0%,transparent_100%)]",
+  },
+  {
+    id: "nfl_bracket" as const,
+    label: "NFL Playoff Bracket Challenge",
+    icon: Brackets,
+    tagline: "Pick All 13 Playoff Games Up Front",
+    description: "Predict every NFL playoff winner from Wild Card through the Super Bowl.\nPoints by round: 1 pt (Wild Card) → 2 pts (Divisional) → 3 pts (Conference) → 4 pts (Super Bowl).\nDivisional matchups follow NFL reseeding from your Wild Card picks. Max score: 24 points.",
+    badge: "NFL",
+    badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+    cardClass: "border-emerald-500/60 bg-[linear-gradient(145deg,rgba(16,185,129,0.08)_0%,transparent_100%)]",
   },
   {
     id: "season" as const,
@@ -333,7 +343,7 @@ function StepHeader({
 const formSchema = z.object({
   name: z.string().min(3, "Pool name must be at least 3 characters").max(50),
   sport: z.nativeEnum(PoolInputSport),
-  poolType: z.enum(["season", "weekly", "pickem", "group_stage_predictor", "nfl_division_predictor", "nhl_division_predictor", "dirty_dozen", "crazy_8s", "fast_break_multiplier", "nfl_confidence", "nfl_confidence_weekly", "pickem_season", "wc_bracket", "mlb_bracket", "nba_ats"]).default("season"),
+  poolType: z.enum(["season", "weekly", "pickem", "group_stage_predictor", "nfl_division_predictor", "nhl_division_predictor", "dirty_dozen", "crazy_8s", "fast_break_multiplier", "nfl_confidence", "nfl_confidence_weekly", "pickem_season", "wc_bracket", "mlb_bracket", "nfl_bracket", "nba_ats"]).default("season"),
   pickFrequency: z.enum(["weekly", "daily"]).default("weekly"),
   doubleElimination: z.boolean().default(false),
   isRecurring: z.boolean().optional(),
@@ -2125,7 +2135,7 @@ export default function CreatePool() {
                       )}
 
                       {/* ── Sandbox Mode — supported testable pool types ── */}
-                      {isAdmin && ((selectedType === "nfl_confidence" || selectedType === "nfl_confidence_weekly" || selectedType === "pickem_season" || selectedType === "nba_ats" || selectedType === "mlb_bracket") ||
+                      {isAdmin && ((selectedType === "nfl_confidence" || selectedType === "nfl_confidence_weekly" || selectedType === "pickem_season" || selectedType === "nba_ats" || selectedType === "mlb_bracket" || selectedType === "nfl_bracket") ||
                         (selectedSport === PoolInputSport.mlb && (selectedType === "pickem" || selectedType === "crazy_8s")) ||
                         (selectedSport === PoolInputSport.nhl && selectedType === "season") ||
                         (selectedSport === PoolInputSport.nba && selectedType === "season") ||

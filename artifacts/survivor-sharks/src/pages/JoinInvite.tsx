@@ -66,6 +66,7 @@ const POOL_TYPE_LABELS: Record<string, string> = {
   nfl_confidence_weekly:   "Confidence Weekly",
   wc_bracket:              "WC Bracket",
   mlb_bracket:             "MLB Postseason Bracket",
+  nfl_bracket:             "NFL Playoff Bracket",
 };
 
 const SPORT_META: Record<string, { emoji: string; label: string; color: string }> = {

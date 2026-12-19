@@ -39,6 +39,7 @@ import { NflConfidenceWeeklyStats } from "@/components/NflConfidenceWeeklyStats"
 import { PickEmSeasonView } from "@/components/PickEmSeasonView";
 import { WcBracketView } from "@/components/WcBracketView";
 import { MlbPostseasonBracketView } from "@/components/MlbPostseasonBracketView";
+import { NflPostseasonBracketView } from "@/components/NflPostseasonBracketView";
 import { effectivePoolIsRecurring, isRecurringBadgeApplicable } from "@/lib/poolRecurring";
 import { PrizeDisplay } from "@/components/PrizeDisplay";
 import { PoolEndedResult } from "@/components/PoolEndedResult";
@@ -152,6 +153,7 @@ export default function PoolHome() {
   );
   const isWcBracket = (pool?.poolType as string) === "wc_bracket";
   const isMlbBracket = (pool?.poolType as string) === "mlb_bracket";
+  const isNflBracket = (pool?.poolType as string) === "nfl_bracket";
   const isNbaAts = (pool?.poolType as string) === "nba_ats";
   const isNflSurvivor =
     pool?.sport === "nfl" &&
@@ -170,6 +172,7 @@ export default function PoolHome() {
           !isNhlNdp &&
           !isWcBracket &&
           !isMlbBracket &&
+          !isNflBracket &&
           !isPickEm &&
           !isNbaAts &&
           !isPickEmSeason &&
@@ -573,6 +576,8 @@ export default function PoolHome() {
 
             {isMlbBracket ? (
               <MlbPostseasonBracketView poolId={pool.id} isCommissioner={isCommissioner} inviteCode={pool.inviteCode} sandboxMode={(pool as any).sandboxMode ?? false} isActive={pool.isActive} poolName={pool.name} />
+            ) : isNflBracket ? (
+              <NflPostseasonBracketView poolId={pool.id} isCommissioner={isCommissioner} inviteCode={pool.inviteCode} sandboxMode={(pool as any).sandboxMode ?? false} isActive={pool.isActive} poolName={pool.name} />
             ) : isPickEmSeason ? (
               <PickEmSeasonView
                 poolId={pool.id}

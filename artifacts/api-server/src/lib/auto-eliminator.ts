@@ -18,7 +18,7 @@
  */
 
 import { db } from "@workspace/db";
-import { picksTable, pickemPicksTable, entriesTable, poolsTable, weekResultsTable, wcBracketPicksTable, wcBracketResultsTable, mlbBracketPicksTable, mlbBracketResultsTable, mlbBracketSlotsTable, sandboxGameScoresTable, usersTable, nflConfidenceResultsTable, crazyEightsPeriodResultsTable, pickemGameSpreadsTable } from "@workspace/db";
+import { picksTable, pickemPicksTable, entriesTable, poolsTable, weekResultsTable, wcBracketPicksTable, wcBracketResultsTable, mlbBracketPicksTable, mlbBracketResultsTable, mlbBracketSlotsTable, nflBracketPicksTable, nflBracketResultsTable, nflBracketSlotsTable, sandboxGameScoresTable, usersTable, nflConfidenceResultsTable, crazyEightsPeriodResultsTable, pickemGameSpreadsTable } from "@workspace/db";
 import { eq, and, ne, inArray, count, or, isNull, max, gte, lte, lt, sql, desc } from "drizzle-orm";
 import { calcPrize } from "./prizeCalc";
 import {
@@ -106,6 +106,13 @@ import { loadNflPickemAtsSpreads } from "./nfl-pickem-ats-spreads";
 import { logger } from "./logger";
 import { processReplayTick } from "./replayMode";
 import { fetchMlbPostseasonSeries, getMlbBracketPickPoints, resolveMlbBracketSlotTeams } from "./mlb-bracket";
+import {
+  fetchNflPostseasonGames,
+  fieldFromSlots,
+  getNflBracketPickPoints,
+  matchLiveGameToSlot,
+  resolveNflBracketSlotTeams,
+} from "./nfl-bracket";
 import { detectMlbRegularSeasonEnd } from "./mlb-season-boundary";
 import { NFL_TEAM_INFO, NFL_TEAM_INFO_BY_ID, getSandboxGamesForWeek } from "./nfl2025Schedule";
 import {
@@ -6834,6 +6841,112 @@ export async function processMlbBracketResults(poolId?: number): Promise<{ picks
   return { picksGraded };
 }
 
+/** Idempotently persists completed NFL playoff games and grades winner picks. */
+export async function processNflBracketResults(poolId?: number): Promise<{ picksGraded: number }> {
+  let picksGraded = 0;
+  const poolFilter = poolId === undefined
+    ? and(eq(poolsTable.poolType, "nfl_bracket"), eq(poolsTable.isActive, true))
+    : and(eq(poolsTable.id, poolId), eq(poolsTable.poolType, "nfl_bracket"), eq(poolsTable.isActive, true));
+  const pools = await db.select({
+    id: poolsTable.id,
+    season: poolsTable.season,
+    sandboxMode: poolsTable.sandboxMode,
+    prizeStructure: poolsTable.prizeStructure,
+    prizeMode: poolsTable.prizeMode,
+    entryFee: poolsTable.entryFee,
+    prizePot: poolsTable.prizePot,
+    maxEntries: poolsTable.maxEntries,
+  }).from(poolsTable).where(poolFilter);
+  if (!pools.length) return { picksGraded };
+
+  const roundOrder = ["wild_card", "divisional", "conference_championship", "super_bowl"];
+  for (const pool of pools) {
+    const [liveFeed, slots, priorResults] = await Promise.all([
+      pool.sandboxMode ? Promise.resolve([]) : fetchNflPostseasonGames(pool.season),
+      db.select().from(nflBracketSlotsTable).where(eq(nflBracketSlotsTable.poolId, pool.id)),
+      db.select().from(nflBracketResultsTable).where(eq(nflBracketResultsTable.poolId, pool.id)),
+    ]);
+    const field = fieldFromSlots(slots);
+    const resultWinners = new Map(priorResults.map((result) => [result.gameSlot, result.winner]));
+    const completed = pool.sandboxMode
+      ? priorResults
+      : liveFeed.filter((game) => game.completed && game.winner).sort((a, b) =>
+          roundOrder.indexOf(a.round) - roundOrder.indexOf(b.round));
+
+    for (const result of completed) {
+      let canonicalSlot = "gameSlot" in result ? result.gameSlot : matchLiveGameToSlot(slots, resultWinners, field, result);
+      if (!canonicalSlot) continue;
+      if (!pool.sandboxMode) {
+        const liveResult = result as (typeof liveFeed)[number];
+        await db.insert(nflBracketResultsTable).values({
+          poolId: pool.id,
+          gameId: canonicalSlot,
+          round: liveResult.round,
+          gameSlot: canonicalSlot,
+          team1: liveResult.team1,
+          team2: liveResult.team2,
+          winner: liveResult.winner!,
+          completedAt: liveResult.completedAt ?? new Date(),
+          source: "espn",
+        }).onConflictDoNothing();
+        resultWinners.set(canonicalSlot, liveResult.winner!);
+      }
+      const winner = "winner" in result ? result.winner : (result as (typeof liveFeed)[number]).winner!;
+      const pending = await db.select().from(nflBracketPicksTable).where(and(
+        eq(nflBracketPicksTable.poolId, pool.id),
+        eq(nflBracketPicksTable.gameId, canonicalSlot),
+        isNull(nflBracketPicksTable.winnerCorrect),
+      ));
+      for (const pick of pending) {
+        await db.update(nflBracketPicksTable).set({
+          winnerCorrect: pick.predictedWinner === winner,
+          updatedAt: new Date(),
+        }).where(eq(nflBracketPicksTable.id, pick.id));
+        picksGraded++;
+      }
+    }
+
+    const sb = await db.select({ id: nflBracketResultsTable.id }).from(nflBracketResultsTable).where(and(eq(nflBracketResultsTable.poolId, pool.id), eq(nflBracketResultsTable.gameSlot, "SUPER_BOWL"))).limit(1);
+    if (sb.length) {
+      const already = await db.select({ id: entriesTable.id }).from(entriesTable).where(and(eq(entriesTable.poolId, pool.id), eq(entriesTable.finalWinner, true))).limit(1);
+      if (!already.length) {
+        const all = await db.select().from(nflBracketPicksTable).where(eq(nflBracketPicksTable.poolId, pool.id));
+        const entries = await db.select({ userId: entriesTable.userId }).from(entriesTable).where(eq(entriesTable.poolId, pool.id));
+        const scored = entries.map((entry) => {
+          const own = all.filter((pick) => pick.userId === entry.userId);
+          return { userId: entry.userId, points: own.reduce((sum, pick) => sum + getNflBracketPickPoints(pick.round, pick.winnerCorrect), 0) };
+        }).sort((a, b) => b.points - a.points);
+        if (scored.length) {
+          let offset = 0;
+          const remaining = [...scored];
+          while (remaining.length > 0 && offset < 3) {
+            const score = remaining[0];
+            const group = remaining.filter((row) => row.points === score.points);
+            const finishPosition = offset + 1;
+            const prize = calcPrize({
+              placeIndex: offset,
+              coWinners: group.length,
+              prizeStructure: pool.prizeStructure as Array<{ place: number; amount: number }> | null,
+              prizeMode: pool.prizeMode,
+              entryFee: pool.entryFee,
+              prizePot: pool.prizePot,
+              totalEntries: entries.length,
+              maxEntries: pool.maxEntries,
+            });
+            await db.update(entriesTable)
+              .set({ finalWinner: finishPosition === 1, finishPosition, prizeAmount: prize })
+              .where(and(eq(entriesTable.poolId, pool.id), inArray(entriesTable.userId, group.map((row) => row.userId))));
+            offset += group.length;
+            remaining.splice(0, group.length);
+          }
+          await db.update(poolsTable).set({ isActive: false, endedAt: new Date() }).where(eq(poolsTable.id, pool.id));
+        }
+      }
+    }
+  }
+  return { picksGraded };
+}
+
 let _timer: ReturnType<typeof setInterval> | null = null;
 
 export async function markRecurringMlbPoolsForSeasonEnd(
@@ -6885,7 +6998,7 @@ export function startAutoEliminator(): void {
     // This must finish before MLB grading reads pool.isRecurring so the final
     // regular-season day/week uses the established non-recurring closure path.
     const mlbSeasonEnd = await markRecurringMlbPoolsForSeasonEnd();
-    const [nonMlb, mlbWeekly, mlbDaily, pickEm, crazyEights, wcBracket, mlbBracket] = await Promise.all([
+    const [nonMlb, mlbWeekly, mlbDaily, pickEm, crazyEights, wcBracket, mlbBracket, nflBracket] = await Promise.all([
       processCompletedGames(),
       processMlbWeeklyResults(),
       processMlbDailyResults(),
@@ -6893,6 +7006,7 @@ export function startAutoEliminator(): void {
       processCrazyEightsResults(),
       processWcBracketResults(),
       processMlbBracketResults(),
+      processNflBracketResults(),
       processReplayTick(),
     ]);
     const weeklyTiebreakers = await resolveNflWeeklyTiebreakerActuals();
@@ -6911,6 +7025,7 @@ export function startAutoEliminator(): void {
       crazyEightsPicksGraded: crazyEights.picksGraded,
       wcBracketPicksGraded: wcBracket.picksGraded,
       mlbBracketPicksGraded: mlbBracket.picksGraded,
+      nflBracketPicksGraded: nflBracket.picksGraded,
       weeklyTiebreakerRowsUpdated: weeklyTiebreakers.rowsUpdated,
       weeklyTiebreakerGroupsFailed: weeklyTiebreakers.groupsFailed,
       nflWeeksAdvanced,

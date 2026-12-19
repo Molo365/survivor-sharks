@@ -46,6 +46,7 @@ const POOL_TYPE_LABELS: Record<string, string> = {
   group_stage_predictor: "Group Stage",
   wc_bracket: "Bracket",
   mlb_bracket: "MLB Postseason Bracket",
+  nfl_bracket: "NFL Playoff Bracket",
   dirty_dozen: "Dirty Dozen",
   crazy_8s: "High Heat",
   fast_break_multiplier: "Fast Break Multiplier",
@@ -122,7 +123,7 @@ export function PoolCard({ pool, pickEmStat }: PoolCardProps) {
             </div>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Calendar className="w-3.5 h-3.5 text-primary/70" />
-              <span>{pt === "wc_bracket" ? "WC 2026 Bracket" : pt === "mlb_bracket" ? "11-Series Bracket" : `Week ${pool.currentWeek}`}</span>
+              <span>{pt === "wc_bracket" ? "WC 2026 Bracket" : pt === "mlb_bracket" ? "11-Series Bracket" : pt === "nfl_bracket" ? "13-Game Bracket" : `Week ${pool.currentWeek}`}</span>
             </div>
           </div>
 
@@ -501,7 +502,7 @@ export function PoolCard({ pool, pickEmStat }: PoolCardProps) {
                   <span aria-hidden>⚠️</span>
                   <span>Picks needed</span>
                 </div>
-              ) : (pt === "mlb_bracket" || pt === "group_stage_predictor") && pickEmStat.myStanding.status === "closed" ? (
+              ) : (pt === "mlb_bracket" || pt === "nfl_bracket" || pt === "group_stage_predictor") && pickEmStat.myStanding.status === "closed" ? (
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground/70">
                   <span aria-hidden>🔒</span>
                   <span>Picks closed</span>

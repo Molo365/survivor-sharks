@@ -118,6 +118,7 @@ function fmtPoolType(t: string): string {
     nfl_division_predictor: "NFL Division Predictor",
     wc_bracket: "WC Bracket",
     mlb_bracket: "MLB Postseason Bracket",
+    nfl_bracket: "NFL Playoff Bracket",
   };
   return map[t] ?? t;
 }

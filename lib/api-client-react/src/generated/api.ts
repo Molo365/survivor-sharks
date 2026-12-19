@@ -77,6 +77,10 @@ import type {
   NdpPicksInput,
   NdpResultsInput,
   NdpWeek18Game,
+  NflBracketGrid,
+  NflBracketPickBatch,
+  NflBracketResultBreakdownItem,
+  NflBracketState,
   NflConfidenceWeeklyWinner,
   NflDivisionStandingsGroup,
   NflPickEmSeasonAtsSpreadsInput,
@@ -3102,6 +3106,531 @@ export const useSimulateMlbBracketFull = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getSimulateMlbBracketFullMutationOptions(options));
+    }
+
+export const getGetNflBracketUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket`
+}
+
+/**
+ * @summary Get NFL postseason bracket cards and current user's upfront picks
+ */
+export const getNflBracket = async (poolId: number, options?: RequestInit): Promise<NflBracketState> => {
+
+  return customFetch<NflBracketState>(getGetNflBracketUrl(poolId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNflBracketQueryKey = (poolId: number,) => {
+    return [
+    `/api/pools/${poolId}/nfl-bracket`
+    ] as const;
+    }
+
+
+export const getGetNflBracketQueryOptions = <TData = Awaited<ReturnType<typeof getNflBracket>>, TError = ErrorType<unknown>>(poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracket>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNflBracketQueryKey(poolId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNflBracket>>> = ({ signal }) => getNflBracket(poolId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(poolId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNflBracket>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNflBracketQueryResult = NonNullable<Awaited<ReturnType<typeof getNflBracket>>>
+export type GetNflBracketQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get NFL postseason bracket cards and current user's upfront picks
+ */
+
+export function useGetNflBracket<TData = Awaited<ReturnType<typeof getNflBracket>>, TError = ErrorType<unknown>>(
+ poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracket>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNflBracketQueryOptions(poolId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSubmitNflBracketPicksUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket`
+}
+
+/**
+ * @summary Save upfront NFL bracket predictions
+ */
+export const submitNflBracketPicks = async (poolId: number,
+    nflBracketPickBatch: NflBracketPickBatch, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getSubmitNflBracketPicksUrl(poolId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      nflBracketPickBatch,)
+  }
+);}
+
+
+
+
+export const getSubmitNflBracketPicksMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitNflBracketPicks>>, TError,{poolId: number;data: BodyType<NflBracketPickBatch>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitNflBracketPicks>>, TError,{poolId: number;data: BodyType<NflBracketPickBatch>}, TContext> => {
+
+const mutationKey = ['submitNflBracketPicks'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitNflBracketPicks>>, {poolId: number;data: BodyType<NflBracketPickBatch>}> = (props) => {
+          const {poolId,data} = props ?? {};
+
+          return  submitNflBracketPicks(poolId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitNflBracketPicksMutationResult = NonNullable<Awaited<ReturnType<typeof submitNflBracketPicks>>>
+    export type SubmitNflBracketPicksMutationBody = BodyType<NflBracketPickBatch>
+    export type SubmitNflBracketPicksMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Save upfront NFL bracket predictions
+ */
+export const useSubmitNflBracketPicks = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitNflBracketPicks>>, TError,{poolId: number;data: BodyType<NflBracketPickBatch>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitNflBracketPicks>>,
+        TError,
+        {poolId: number;data: BodyType<NflBracketPickBatch>},
+        TContext
+      > => {
+      return useMutation(getSubmitNflBracketPicksMutationOptions(options));
+    }
+
+export const getGetNflBracketLeaderboardUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket/leaderboard`
+}
+
+/**
+ * @summary Get NFL bracket standings
+ */
+export const getNflBracketLeaderboard = async (poolId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getGetNflBracketLeaderboardUrl(poolId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNflBracketLeaderboardQueryKey = (poolId: number,) => {
+    return [
+    `/api/pools/${poolId}/nfl-bracket/leaderboard`
+    ] as const;
+    }
+
+
+export const getGetNflBracketLeaderboardQueryOptions = <TData = Awaited<ReturnType<typeof getNflBracketLeaderboard>>, TError = ErrorType<unknown>>(poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNflBracketLeaderboardQueryKey(poolId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNflBracketLeaderboard>>> = ({ signal }) => getNflBracketLeaderboard(poolId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(poolId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNflBracketLeaderboard>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNflBracketLeaderboardQueryResult = NonNullable<Awaited<ReturnType<typeof getNflBracketLeaderboard>>>
+export type GetNflBracketLeaderboardQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get NFL bracket standings
+ */
+
+export function useGetNflBracketLeaderboard<TData = Awaited<ReturnType<typeof getNflBracketLeaderboard>>, TError = ErrorType<unknown>>(
+ poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketLeaderboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNflBracketLeaderboardQueryOptions(poolId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetNflBracketGridUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket/grid`
+}
+
+/**
+ * @summary Get every member's predictions for all NFL postseason games
+ */
+export const getNflBracketGrid = async (poolId: number, options?: RequestInit): Promise<NflBracketGrid> => {
+
+  return customFetch<NflBracketGrid>(getGetNflBracketGridUrl(poolId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNflBracketGridQueryKey = (poolId: number,) => {
+    return [
+    `/api/pools/${poolId}/nfl-bracket/grid`
+    ] as const;
+    }
+
+
+export const getGetNflBracketGridQueryOptions = <TData = Awaited<ReturnType<typeof getNflBracketGrid>>, TError = ErrorType<unknown>>(poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketGrid>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNflBracketGridQueryKey(poolId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNflBracketGrid>>> = ({ signal }) => getNflBracketGrid(poolId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(poolId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNflBracketGrid>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNflBracketGridQueryResult = NonNullable<Awaited<ReturnType<typeof getNflBracketGrid>>>
+export type GetNflBracketGridQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get every member's predictions for all NFL postseason games
+ */
+
+export function useGetNflBracketGrid<TData = Awaited<ReturnType<typeof getNflBracketGrid>>, TError = ErrorType<unknown>>(
+ poolId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketGrid>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNflBracketGridQueryOptions(poolId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetNflBracketMemberPicksUrl = (poolId: number,
+    userId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket/members/${userId}/picks`
+}
+
+/**
+ * @summary Get a member's NFL bracket predictions
+ */
+export const getNflBracketMemberPicks = async (poolId: number,
+    userId: number, options?: RequestInit): Promise<NflBracketResultBreakdownItem[]> => {
+
+  return customFetch<NflBracketResultBreakdownItem[]>(getGetNflBracketMemberPicksUrl(poolId,userId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNflBracketMemberPicksQueryKey = (poolId: number,
+    userId: number,) => {
+    return [
+    `/api/pools/${poolId}/nfl-bracket/members/${userId}/picks`
+    ] as const;
+    }
+
+
+export const getGetNflBracketMemberPicksQueryOptions = <TData = Awaited<ReturnType<typeof getNflBracketMemberPicks>>, TError = ErrorType<unknown>>(poolId: number,
+    userId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketMemberPicks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNflBracketMemberPicksQueryKey(poolId,userId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNflBracketMemberPicks>>> = ({ signal }) => getNflBracketMemberPicks(poolId,userId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(poolId && userId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNflBracketMemberPicks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNflBracketMemberPicksQueryResult = NonNullable<Awaited<ReturnType<typeof getNflBracketMemberPicks>>>
+export type GetNflBracketMemberPicksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get a member's NFL bracket predictions
+ */
+
+export function useGetNflBracketMemberPicks<TData = Awaited<ReturnType<typeof getNflBracketMemberPicks>>, TError = ErrorType<unknown>>(
+ poolId: number,
+    userId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNflBracketMemberPicks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNflBracketMemberPicksQueryOptions(poolId,userId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSimulateNflBracketNextRoundUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket/sandbox/simulate-next-round`
+}
+
+/**
+ * @summary Advance one sandbox NFL bracket round
+ */
+export const simulateNflBracketNextRound = async (poolId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getSimulateNflBracketNextRoundUrl(poolId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSimulateNflBracketNextRoundMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketNextRound>>, TError,{poolId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketNextRound>>, TError,{poolId: number}, TContext> => {
+
+const mutationKey = ['simulateNflBracketNextRound'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateNflBracketNextRound>>, {poolId: number}> = (props) => {
+          const {poolId} = props ?? {};
+
+          return  simulateNflBracketNextRound(poolId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateNflBracketNextRoundMutationResult = NonNullable<Awaited<ReturnType<typeof simulateNflBracketNextRound>>>
+
+    export type SimulateNflBracketNextRoundMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Advance one sandbox NFL bracket round
+ */
+export const useSimulateNflBracketNextRound = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketNextRound>>, TError,{poolId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof simulateNflBracketNextRound>>,
+        TError,
+        {poolId: number},
+        TContext
+      > => {
+      return useMutation(getSimulateNflBracketNextRoundMutationOptions(options));
+    }
+
+export const getSimulateNflBracketFullUrl = (poolId: number,) => {
+
+
+
+
+  return `/api/pools/${poolId}/nfl-bracket/sandbox/simulate-full`
+}
+
+/**
+ * @summary Complete and grade a sandbox NFL bracket
+ */
+export const simulateNflBracketFull = async (poolId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getSimulateNflBracketFullUrl(poolId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSimulateNflBracketFullMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketFull>>, TError,{poolId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketFull>>, TError,{poolId: number}, TContext> => {
+
+const mutationKey = ['simulateNflBracketFull'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateNflBracketFull>>, {poolId: number}> = (props) => {
+          const {poolId} = props ?? {};
+
+          return  simulateNflBracketFull(poolId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateNflBracketFullMutationResult = NonNullable<Awaited<ReturnType<typeof simulateNflBracketFull>>>
+
+    export type SimulateNflBracketFullMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Complete and grade a sandbox NFL bracket
+ */
+export const useSimulateNflBracketFull = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateNflBracketFull>>, TError,{poolId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof simulateNflBracketFull>>,
+        TError,
+        {poolId: number},
+        TContext
+      > => {
+      return useMutation(getSimulateNflBracketFullMutationOptions(options));
     }
 
 export const getGetResultsUrl = (poolId: number,) => {
