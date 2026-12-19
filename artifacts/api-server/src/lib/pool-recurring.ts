@@ -1,4 +1,4 @@
-const ONE_SHOT_BRACKET_POOL_TYPES = new Set(["mlb_bracket", "wc_bracket"]);
+const ONE_SHOT_BRACKET_POOL_TYPES = new Set(["mlb_bracket", "nfl_bracket", "wc_bracket"]);
 
 /** Pool types where the commissioner chooses recurring vs one-time. */
 export function isRecurringConfigurablePool(pool: {

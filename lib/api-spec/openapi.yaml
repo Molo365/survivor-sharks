@@ -934,6 +934,107 @@ paths:
       responses:
         "200": { description: Simulation complete }
 
+  /pools/{poolId}/nfl-bracket:
+    get:
+      operationId: getNflBracket
+      tags: [pools]
+      summary: Get NFL postseason bracket cards and current user's upfront picks
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Bracket state, content: { application/json: { schema: { $ref: "#/components/schemas/NflBracketState" } } } }
+    post:
+      operationId: submitNflBracketPicks
+      tags: [pools]
+      summary: Save upfront NFL bracket predictions
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NflBracketPickBatch" } } }
+      responses:
+        "200": { description: Picks saved }
+  /pools/{poolId}/nfl-bracket/leaderboard:
+    get:
+      operationId: getNflBracketLeaderboard
+      tags: [leaderboard]
+      summary: Get NFL bracket standings
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Standings }
+  /pools/{poolId}/nfl-bracket/grid:
+    get:
+      operationId: getNflBracketGrid
+      tags: [pools]
+      summary: Get every member's predictions for all NFL postseason games
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Complete NFL bracket pick grid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NflBracketGrid" }
+  /pools/{poolId}/nfl-bracket/members/{userId}/picks:
+    get:
+      operationId: getNflBracketMemberPicks
+      tags: [pools]
+      summary: Get a member's NFL bracket predictions
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Per-game prediction and scoring breakdown
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/NflBracketResultBreakdownItem" }
+  /pools/{poolId}/nfl-bracket/sandbox/simulate-next-round:
+    post:
+      operationId: simulateNflBracketNextRound
+      tags: [pools]
+      summary: Advance one sandbox NFL bracket round
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Simulation complete }
+  /pools/{poolId}/nfl-bracket/sandbox/simulate-full:
+    post:
+      operationId: simulateNflBracketFull
+      tags: [pools]
+      summary: Complete and grade a sandbox NFL bracket
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Simulation complete }
+
   # ── Results ───────────────────────────────────────────────────────────────
   /pools/{poolId}/results:
     get:
@@ -3247,7 +3348,7 @@ components:
           enum: [nfl, mlb, nba, nhl, fifa, worldcup, intl, mls, superleague, championsleague]
         poolType:
           type: string
-          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket]
+          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket, nfl_bracket]
           default: season
         startWeek:
           type: integer
@@ -3333,7 +3434,7 @@ components:
           type: boolean
         poolType:
           type: string
-          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket]
+          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket, nfl_bracket]
         startWeek:
           type: integer
         doubleElimination:
@@ -3489,7 +3590,7 @@ components:
           type: string
         poolType:
           type: string
-          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket]
+          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket, nfl_bracket]
         startWeek:
           type: ["integer", "null"]
         initialPeriodStart:
@@ -3579,7 +3680,7 @@ components:
           type: string
         poolType:
           type: string
-          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket]
+          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket, nfl_bracket]
         startWeek:
           type: ["integer", "null"]
         initialPeriodStart:
@@ -3687,7 +3788,7 @@ components:
           type: string
         poolType:
           type: string
-          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket]
+          enum: [season, weekly, mid_season, pickem, group_stage_predictor, pickem_season, nfl_division_predictor, nhl_division_predictor, dirty_dozen, crazy_8s, nfl_confidence, nfl_confidence_weekly, wc_bracket, mlb_bracket, nfl_bracket]
         currentWeek:
           type: integer
         season:
@@ -6771,3 +6872,110 @@ components:
                   predictedLength: { type: integer }
                   winnerCorrect: { type: [boolean, "null"] }
                   lengthCorrect: { type: [boolean, "null"] }
+
+    NflBracketPickInput:
+      type: object
+      required: [gameId, predictedWinner]
+      properties:
+        gameId:
+          type: string
+          enum: [AFC_WC_27, AFC_WC_36, AFC_WC_45, NFC_WC_27, NFC_WC_36, NFC_WC_45, AFC_DIV_1SEED, AFC_DIV_OTHER, NFC_DIV_1SEED, NFC_DIV_OTHER, AFC_CC, NFC_CC, SUPER_BOWL]
+        predictedWinner: { type: string }
+    NflBracketPickBatch:
+      type: object
+      required: [picks]
+      properties:
+        picks:
+          type: array
+          items: { $ref: "#/components/schemas/NflBracketPickInput" }
+    NflBracketResultBreakdownItem:
+      type: object
+      required: [gameId, gameSlot, round, roundLabel, predictedWinner, actualWinner, winnerCorrect, predictedTeamEliminated, pointsEarned, possiblePoints]
+      properties:
+        gameId: { type: string }
+        gameSlot: { type: string }
+        round: { type: string, enum: [wild_card, divisional, conference_championship, super_bowl] }
+        roundLabel: { type: string }
+        predictedWinner: { type: [string, "null"] }
+        actualWinner: { type: [string, "null"] }
+        winnerCorrect: { type: [boolean, "null"] }
+        predictedTeamEliminated: { type: boolean }
+        pointsEarned: { type: integer }
+        possiblePoints: { type: integer }
+    NflBracketGrid:
+      type: object
+      required: [games, members]
+      properties:
+        games:
+          type: array
+          items:
+            type: object
+            required: [gameId, round, roundLabel, team1, team2, completed]
+            properties:
+              gameId: { type: string }
+              round: { type: string, enum: [wild_card, divisional, conference_championship, super_bowl] }
+              roundLabel: { type: string }
+              team1: { type: ["string", "null"] }
+              team2: { type: ["string", "null"] }
+              completed: { type: boolean }
+        members:
+          type: array
+          items:
+            type: object
+            required: [userId, username, points, picks]
+            properties:
+              userId: { type: integer }
+              username: { type: string }
+              displayName: { type: [string, "null"] }
+              points: { type: integer }
+              picks:
+                type: array
+                items:
+                  type: [object, "null"]
+                  properties:
+                    gameId: { type: string }
+                    predictedWinner: { type: string }
+                    teamAbbreviation: { type: string }
+                    winnerCorrect: { type: [boolean, "null"] }
+                    predictedTeamEliminated: { type: boolean }
+    NflBracketState:
+      type: object
+      required: [field, teamLogos, eliminatedTeams, isLocked, rounds]
+      properties:
+        field:
+          type: array
+          items: { type: string }
+        teamLogos:
+          type: object
+          additionalProperties:
+            type: [string, "null"]
+        eliminatedTeams:
+          type: array
+          items: { type: string }
+        isLocked:
+          type: boolean
+        rounds:
+          type: array
+          items:
+            type: object
+            required: [gameId, gameSlot, round, points, completed]
+            properties:
+              gameId: { type: string }
+              gameSlot: { type: string }
+              round: { type: string, enum: [wild_card, divisional, conference_championship, super_bowl] }
+              roundLabel: { type: string }
+              team1: { type: [string, "null"] }
+              team2: { type: [string, "null"] }
+              team1LogoUrl: { type: [string, "null"] }
+              team2LogoUrl: { type: [string, "null"] }
+              eligibleTeams: { type: array, items: { type: string } }
+              points: { type: integer }
+              completed: { type: boolean }
+              winner: { type: [string, "null"] }
+              visuallyLocked: { type: boolean }
+              pick:
+                type: [object, "null"]
+                properties:
+                  gameId: { type: string }
+                  predictedWinner: { type: string }
+                  winnerCorrect: { type: [boolean, "null"] }

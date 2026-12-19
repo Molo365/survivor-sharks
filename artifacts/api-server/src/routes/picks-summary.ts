@@ -9,6 +9,7 @@ import {
   nhlDivisionPredictorPicksTable,
   wcBracketPicksTable,
   mlbBracketPicksTable,
+  nflBracketPicksTable,
   groupStagePredictorPicksTable,
   pickemSeasonWeekGameCountsTable,
 } from "@workspace/db";
@@ -35,6 +36,7 @@ import { NFL_DIVISIONS } from "../lib/nfl-divisions";
 import { getNdpLockState } from "../lib/ndp-lock";
 import { getNhlNdpLockState } from "../lib/nhl-ndp-lock";
 import { isMlbBracketLocked } from "../lib/mlb-bracket-lock";
+import { isNflBracketLocked } from "../lib/nfl-bracket-lock";
 import { GSP_GROUP_COUNT } from "../lib/closePredictorPool";
 import { getGspLockState } from "../lib/gsp-lock";
 import {
@@ -596,6 +598,27 @@ router.get("/summary", requireAuth, async (req, res) => {
               ? "Bracket closed - Wild Card started"
               : picked
                 ? `${picked}/11 series picked`
+                : null,
+        };
+      }
+
+      if (poolType === "nfl_bracket") {
+        const [[countRow], locked] = await Promise.all([
+          db.select({ cnt: count() }).from(nflBracketPicksTable)
+            .where(and(eq(nflBracketPicksTable.poolId, pool.id), eq(nflBracketPicksTable.userId, userId))),
+          isNflBracketLocked(pool.id, pool.season, pool.sandboxMode),
+        ]);
+        const picked = Number(countRow?.cnt ?? 0);
+        const complete = picked >= 13;
+        return {
+          ...base,
+          pickStatus: (complete ? "submitted" : locked ? "closed" : "pending") as PickStatus,
+          summary: complete
+            ? `${picked}/13 games picked`
+            : locked
+              ? "Bracket closed — Wild Card started"
+              : picked
+                ? `${picked}/13 games picked`
                 : null,
         };
       }

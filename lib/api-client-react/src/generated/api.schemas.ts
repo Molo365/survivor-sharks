@@ -159,6 +159,7 @@ export const PoolInputPoolType = {
   nfl_confidence_weekly: 'nfl_confidence_weekly',
   wc_bracket: 'wc_bracket',
   mlb_bracket: 'mlb_bracket',
+  nfl_bracket: 'nfl_bracket',
 } as const;
 
 /**
@@ -264,6 +265,7 @@ export const PoolUpdatePoolType = {
   nfl_confidence_weekly: 'nfl_confidence_weekly',
   wc_bracket: 'wc_bracket',
   mlb_bracket: 'mlb_bracket',
+  nfl_bracket: 'nfl_bracket',
 } as const;
 
 export type PoolUpdatePickFrequency = typeof PoolUpdatePickFrequency[keyof typeof PoolUpdatePickFrequency];
@@ -425,6 +427,7 @@ export const PoolPoolType = {
   nfl_confidence_weekly: 'nfl_confidence_weekly',
   wc_bracket: 'wc_bracket',
   mlb_bracket: 'mlb_bracket',
+  nfl_bracket: 'nfl_bracket',
 } as const;
 
 /**
@@ -536,6 +539,7 @@ export const PoolDetailPoolType = {
   nfl_confidence_weekly: 'nfl_confidence_weekly',
   wc_bracket: 'wc_bracket',
   mlb_bracket: 'mlb_bracket',
+  nfl_bracket: 'nfl_bracket',
 } as const;
 
 /**
@@ -696,6 +700,7 @@ export const PastPoolPoolType = {
   nfl_confidence_weekly: 'nfl_confidence_weekly',
   wc_bracket: 'wc_bracket',
   mlb_bracket: 'mlb_bracket',
+  nfl_bracket: 'nfl_bracket',
 } as const;
 
 export interface PastPool {
@@ -1599,6 +1604,8 @@ export interface PickEmLeaderboard {
   completedGames?: number | null;
   games: PickEmLeaderboardGame[];
   entries: PickEmLeaderboardEntry[];
+  /** Champions League pick-em only — cumulative correct/picked across the full tournament (season prize standings). */
+  tournamentEntries?: PickEmLeaderboardEntry[];
   /**
      * Runs scored in the tiebreaker game (last game on the slate) once final (MLB pools only; null if not applicable or game not yet final)
      * @nullable
@@ -2981,6 +2988,160 @@ export interface MlbBracketState {
   eliminatedTeams: string[];
   isLocked: boolean;
   rounds: MlbBracketStateRoundsItem[];
+}
+
+export type NflBracketPickInputGameId = typeof NflBracketPickInputGameId[keyof typeof NflBracketPickInputGameId];
+
+
+export const NflBracketPickInputGameId = {
+  AFC_WC_27: 'AFC_WC_27',
+  AFC_WC_36: 'AFC_WC_36',
+  AFC_WC_45: 'AFC_WC_45',
+  NFC_WC_27: 'NFC_WC_27',
+  NFC_WC_36: 'NFC_WC_36',
+  NFC_WC_45: 'NFC_WC_45',
+  AFC_DIV_1SEED: 'AFC_DIV_1SEED',
+  AFC_DIV_OTHER: 'AFC_DIV_OTHER',
+  NFC_DIV_1SEED: 'NFC_DIV_1SEED',
+  NFC_DIV_OTHER: 'NFC_DIV_OTHER',
+  AFC_CC: 'AFC_CC',
+  NFC_CC: 'NFC_CC',
+  SUPER_BOWL: 'SUPER_BOWL',
+} as const;
+
+export interface NflBracketPickInput {
+  gameId: NflBracketPickInputGameId;
+  predictedWinner: string;
+}
+
+export interface NflBracketPickBatch {
+  picks: NflBracketPickInput[];
+}
+
+export type NflBracketResultBreakdownItemRound = typeof NflBracketResultBreakdownItemRound[keyof typeof NflBracketResultBreakdownItemRound];
+
+
+export const NflBracketResultBreakdownItemRound = {
+  wild_card: 'wild_card',
+  divisional: 'divisional',
+  conference_championship: 'conference_championship',
+  super_bowl: 'super_bowl',
+} as const;
+
+export interface NflBracketResultBreakdownItem {
+  gameId: string;
+  gameSlot: string;
+  round: NflBracketResultBreakdownItemRound;
+  roundLabel: string;
+  /** @nullable */
+  predictedWinner: string | null;
+  /** @nullable */
+  actualWinner: string | null;
+  /** @nullable */
+  winnerCorrect: boolean | null;
+  predictedTeamEliminated: boolean;
+  pointsEarned: number;
+  possiblePoints: number;
+}
+
+export type NflBracketGridGamesItemRound = typeof NflBracketGridGamesItemRound[keyof typeof NflBracketGridGamesItemRound];
+
+
+export const NflBracketGridGamesItemRound = {
+  wild_card: 'wild_card',
+  divisional: 'divisional',
+  conference_championship: 'conference_championship',
+  super_bowl: 'super_bowl',
+} as const;
+
+export type NflBracketGridGamesItem = {
+  gameId: string;
+  round: NflBracketGridGamesItemRound;
+  roundLabel: string;
+  /** @nullable */
+  team1: string | null;
+  /** @nullable */
+  team2: string | null;
+  completed: boolean;
+};
+
+/**
+ * @nullable
+ */
+export type NflBracketGridMembersItemPicksItem = {
+  gameId?: string;
+  predictedWinner?: string;
+  teamAbbreviation?: string;
+  /** @nullable */
+  winnerCorrect?: boolean | null;
+  predictedTeamEliminated?: boolean;
+} | null;
+
+export type NflBracketGridMembersItem = {
+  userId: number;
+  username: string;
+  /** @nullable */
+  displayName?: string | null;
+  points: number;
+  picks: NflBracketGridMembersItemPicksItem[];
+};
+
+export interface NflBracketGrid {
+  games: NflBracketGridGamesItem[];
+  members: NflBracketGridMembersItem[];
+}
+
+export type NflBracketStateTeamLogos = {[key: string]: string | null};
+
+export type NflBracketStateRoundsItemRound = typeof NflBracketStateRoundsItemRound[keyof typeof NflBracketStateRoundsItemRound];
+
+
+export const NflBracketStateRoundsItemRound = {
+  wild_card: 'wild_card',
+  divisional: 'divisional',
+  conference_championship: 'conference_championship',
+  super_bowl: 'super_bowl',
+} as const;
+
+/**
+ * @nullable
+ */
+export type NflBracketStateRoundsItemPick = {
+  gameId?: string;
+  predictedWinner?: string;
+  /** @nullable */
+  winnerCorrect?: boolean | null;
+} | null;
+
+export type NflBracketStateRoundsItem = {
+  gameId: string;
+  gameSlot: string;
+  round: NflBracketStateRoundsItemRound;
+  roundLabel?: string;
+  /** @nullable */
+  team1?: string | null;
+  /** @nullable */
+  team2?: string | null;
+  /** @nullable */
+  team1LogoUrl?: string | null;
+  /** @nullable */
+  team2LogoUrl?: string | null;
+  eligibleTeams?: string[];
+  points: number;
+  completed: boolean;
+  /** @nullable */
+  winner?: string | null;
+  visuallyLocked?: boolean;
+  /** @nullable */
+  pick?: NflBracketStateRoundsItemPick;
+};
+
+export interface NflBracketState {
+  field: string[];
+  teamLogos: NflBracketStateTeamLogos;
+  eliminatedTeams: string[];
+  isLocked: boolean;
+  rounds: NflBracketStateRoundsItem[];
 }
 
 export type VerifyEmailParams = {

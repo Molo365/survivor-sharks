@@ -53,7 +53,7 @@ router.patch("/pools/:poolId/sandbox-mode", requireAuth, requireAdmin, async (re
   }
   const [pool] = await db.select().from(poolsTable).where(eq(poolsTable.id, poolId)).limit(1);
   if (!pool) { res.status(404).json({ error: "Pool not found" }); return; }
-  const sandboxCapable = ["nfl_confidence", "nfl_confidence_weekly", "season", "weekly", "mid_season", "nfl_division_predictor", "pickem_season", "pickem", "nba_ats", "mlb_bracket"];
+  const sandboxCapable = ["nfl_confidence", "nfl_confidence_weekly", "season", "weekly", "mid_season", "nfl_division_predictor", "pickem_season", "pickem", "nba_ats", "mlb_bracket", "nfl_bracket"];
   const isCrazyEightsMlb = (pool.poolType as string) === "crazy_8s" && pool.sport === "mlb";
   const isCrazyEightsNhl = (pool.poolType as string) === "crazy_8s" && pool.sport === "nhl";
   const isCrazyEightsNba = (pool.poolType as string) === "crazy_8s" && pool.sport === "nba";

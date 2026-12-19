@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { poolsTable, entriesTable, usersTable, picksTable, pickemPicksTable, wcBracketPicksTable, mlbBracketPicksTable, mlbBracketSlotsTable, nflDivisionPredictorPicksTable, nhlDivisionPredictorPicksTable, groupStagePredictorPicksTable, sandboxGameScoresTable, weekResultsTable, mlbBracketResultsTable, wcBracketResultsTable, groupStageResultsTable, nflConfidenceResultsTable, nflDivisionResultsTable, nhlDivisionResultsTable } from "@workspace/db";
+import { poolsTable, entriesTable, usersTable, picksTable, pickemPicksTable, wcBracketPicksTable, mlbBracketPicksTable, mlbBracketSlotsTable, nflBracketPicksTable, nflBracketSlotsTable, nflDivisionPredictorPicksTable, nhlDivisionPredictorPicksTable, groupStagePredictorPicksTable, sandboxGameScoresTable, weekResultsTable, mlbBracketResultsTable, wcBracketResultsTable, groupStageResultsTable, nflConfidenceResultsTable, nflDivisionResultsTable, nhlDivisionResultsTable } from "@workspace/db";
 import { eq, and, count, ne, inArray, or, lte, isNotNull, gt, sql } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
 import { nanoid } from "../lib/nanoid";
@@ -19,7 +19,9 @@ import {
 import { validateNbaPoolCreation } from "../lib/nba-pool-creation-validation";
 import { fetchNbaSurvivorGamesByWeek } from "../lib/nba-survivor-slate";
 import { bracketBlueprint, type MlbField, SANDBOX_MLB_FIELD } from "../lib/mlb-bracket";
+import { bracketBlueprint as nflBracketBlueprint, type NflField, SANDBOX_NFL_FIELD } from "../lib/nfl-bracket";
 import { validateMlbPoolCreation } from "../lib/mlb-pool-creation-validation";
+import { validateNflBracketPoolCreation } from "../lib/nfl-pool-creation-validation";
 import { getNdpLockState } from "../lib/ndp-lock";
 import { getNhlNdpLockState } from "../lib/nhl-ndp-lock";
 import { isWeeklyBonusPoolType, resolvePoolStart, resolveWeeklyBonusThreshold, type PoolStartPool } from "../lib/pool-start";
@@ -358,6 +360,7 @@ router.post("/", requireAuth, async (req, res) => {
   }
   const nbaCreatedAt = sport === "nba" ? new Date() : undefined;
   let mlbPostseasonField: MlbField | null = null;
+  let nflPostseasonField: NflField | null = null;
   if (sandboxMode === true && req.user!.role !== "admin") {
     res.status(403).json({ error: "Only admins can create sandbox pools." });
     return;
@@ -402,6 +405,17 @@ router.post("/", requireAuth, async (req, res) => {
     res.status(400).json({ error: "MLB Postseason Bracket pools require MLB" });
     return;
   }
+  const nflCreation = await validateNflBracketPoolCreation({
+    sport,
+    poolType: resolvedPoolType,
+    sandboxMode: sandboxMode === true,
+    season: season ?? new Date().getFullYear(),
+  });
+  if (!nflCreation.ok) {
+    res.status(nflCreation.status).json({ error: nflCreation.error });
+    return;
+  }
+  nflPostseasonField = nflCreation.nflPostseasonField;
   const mlbCreation = await validateMlbPoolCreation({
     sport,
     poolType: resolvedPoolType,
@@ -575,6 +589,11 @@ router.post("/", requireAuth, async (req, res) => {
       : mlbPostseasonField;
     if (!field) throw new Error("MLB playoff field was not resolved before pool creation");
     await db.insert(mlbBracketSlotsTable).values(bracketBlueprint(field).map(slot => ({ poolId: pool.id, ...slot })));
+  }
+  if (resolvedPoolType === "nfl_bracket") {
+    const field = sandboxMode === true ? SANDBOX_NFL_FIELD : nflPostseasonField;
+    if (!field) throw new Error("NFL playoff field was not resolved before pool creation");
+    await db.insert(nflBracketSlotsTable).values(nflBracketBlueprint(field).map((slot) => ({ poolId: pool.id, ...slot })));
   }
 
   res.status(201).json(formatPool(pool, 1, 1, req.user!.username));
@@ -1076,6 +1095,10 @@ router.patch("/:poolId/cancel", requireAuth, async (req, res) => {
   } else if (pt === "mlb_bracket") {
     const [row] = await db.select({ n: count() }).from(mlbBracketPicksTable)
       .where(and(eq(mlbBracketPicksTable.poolId, poolId), ne(mlbBracketPicksTable.userId, pool.commissionerId)));
+    hasOtherPicks = Number(row.n) > 0;
+  } else if (pt === "nfl_bracket") {
+    const [row] = await db.select({ n: count() }).from(nflBracketPicksTable)
+      .where(and(eq(nflBracketPicksTable.poolId, poolId), ne(nflBracketPicksTable.userId, pool.commissionerId)));
     hasOtherPicks = Number(row.n) > 0;
   } else if (pt === "nfl_division_predictor") {
     const [row] = await db
