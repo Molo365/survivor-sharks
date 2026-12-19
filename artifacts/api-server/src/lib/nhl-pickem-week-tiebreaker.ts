@@ -71,8 +71,10 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
     ? await loadNhlPickemWeekTiebreakerActual(poolId, weekNumber)
     : null;
 
+  // Match pick'em leaderboard: when picks exist, do not seed from a partial Sat/Sun
+  // fetch — late Sunday ET games often sit on the next ESPN scoreboard day.
   const nhlTbSlate = await resolveNhlPickemTiebreakerSlate(
-    slateGames,
+    pickRows.length > 0 ? [] : slateGames,
     pickRows,
     seasonType,
     tiebreakerWeekendDays,

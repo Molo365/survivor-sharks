@@ -25,7 +25,10 @@ import { fetchNbaTiebreakerStats } from "../lib/nba-stats";
 import { fetchSingleGameStrikeouts } from "../lib/mlb-stats";
 import { resolveSequentialTiebreaker } from "../lib/tiebreaker";
 import { toTiebreakerMatchupPayload } from "../lib/tiebreaker-matchup";
-import { formatNbaPointsTiebreakerColumnHeader } from "../lib/nhl-tiebreaker-standings";
+import {
+  formatNbaPointsTiebreakerColumnHeader,
+  formatNhlSogTiebreakerColumnHeader,
+} from "../lib/nhl-tiebreaker-standings";
 import { getMlbWeeklyInitialPeriodStart, isMlbWeeklyPreStart } from "../lib/mlb-weekly-period";
 import { decideCrazyEightsSubmission } from "../lib/crazy-eights-submission";
 import {
@@ -672,7 +675,11 @@ router.get("/grid", requireAuth, async (req, res) => {
     const tiebreakerActualShotsOnGoal = tbResolved.tiebreakerActualShotsOnGoal;
     let tiebreakerColumnHeader: string | undefined;
     if (lastGame) {
-      tiebreakerColumnHeader = `${lastGame.awayTeam.abbreviation}/${lastGame.homeTeam.abbreviation} SOG (${tiebreakerActualShotsOnGoal ?? "TBD"})`;
+      tiebreakerColumnHeader = formatNhlSogTiebreakerColumnHeader(
+        lastGame.awayTeam.abbreviation,
+        lastGame.homeTeam.abbreviation,
+        tiebreakerActualShotsOnGoal,
+      );
     }
 
     res.json({
