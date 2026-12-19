@@ -44,18 +44,28 @@ function abbrevPair(
   return null;
 }
 
+const STAT_BOARD_LINE: Record<TiebreakerSport, string> = {
+  nfl: "Combined pass yds",
+  mlb: "Combined runs",
+  nhl: "Combined SOG",
+  nba: "Combined pts",
+};
+
 /** Compact yellow TB column for standings tables (abbreviations only — logos stay on submit dialogs). */
 export function TiebreakerStandingsColumnHeader({
   sport = "nhl",
   matchup,
   headerFallback,
   actual,
+  layout = "compact",
   className,
 }: {
   sport?: TiebreakerSport;
   matchup?: TiebreakerMatchupGame | null;
   headerFallback?: string | null;
   actual?: number | null;
+  /** Stacked: ref game and actual on separate lines (tighter mobile boards). */
+  layout?: "compact" | "stacked";
   className?: string;
 }) {
   const pair = abbrevPair(matchup, headerFallback);
@@ -69,6 +79,57 @@ export function TiebreakerStandingsColumnHeader({
 
   const actualDisplay = actualLabel ?? "TBD";
 
+  const actualBadge = (
+    <span
+      className={cn(
+        "shrink-0 inline-flex items-center justify-center min-w-[2.25rem] h-7 px-1.5 rounded",
+        "border border-yellow-500/50 bg-yellow-500/[0.06] font-bebas tabular-nums leading-none text-yellow-400",
+        actualDisplay === "TBD" ? "text-xs tracking-wide" : "text-lg",
+      )}
+      title="Official combined actual"
+    >
+      {actualDisplay}
+    </span>
+  );
+
+  const matchupLine = pair ? (
+    <p
+      className={cn(
+        "font-semibold tracking-wide tabular-nums text-right leading-snug",
+        layout === "stacked" ? "text-[10px] sm:text-[11px]" : "text-[9px] sm:text-[10px]",
+      )}
+    >
+      <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.away}</span>
+      <span className="text-yellow-400/45 mx-0.5">{layout === "stacked" ? "@" : "/"}</span>
+      <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.home}</span>
+    </p>
+  ) : null;
+
+  if (layout === "stacked") {
+    return (
+      <div
+        className={cn(
+          "flex flex-col items-end gap-1 text-yellow-400/90 pl-2 border-l border-yellow-500/20",
+          "min-w-[5.5rem] max-w-[6.75rem] sm:min-w-[7.25rem] sm:max-w-none py-0.5",
+          className,
+        )}
+      >
+        <span className="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider leading-none">
+          Tiebreaker
+        </span>
+        <span className="text-[9px] sm:text-[10px] font-medium normal-case text-yellow-400/75 leading-snug text-right">
+          <span className="sm:hidden">{STAT_BOARD_LINE[sport]}</span>
+          <span className="hidden sm:inline">{tiebreakerStatLabel(sport)}</span>
+        </span>
+        {matchupLine && (
+          <span className="text-[8px] uppercase tracking-wider text-yellow-400/50 leading-none">Ref game</span>
+        )}
+        {matchupLine}
+        {actualBadge}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -81,23 +142,8 @@ export function TiebreakerStandingsColumnHeader({
         {tiebreakerStatLabel(sport)}
       </span>
       <div className="mt-1 flex items-center justify-end gap-1.5">
-        {pair && (
-          <p className="text-[9px] sm:text-[10px] font-semibold tracking-wide tabular-nums text-right leading-snug">
-            <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.away}</span>
-            <span className="text-yellow-400/45 mx-0.5">/</span>
-            <span className="underline decoration-yellow-400/50 underline-offset-2">{pair.home}</span>
-          </p>
-        )}
-        <span
-          className={cn(
-            "shrink-0 inline-flex items-center justify-center min-w-[2.25rem] h-7 px-1.5 rounded",
-            "border border-yellow-500/50 bg-yellow-500/[0.06] font-bebas tabular-nums leading-none text-yellow-400",
-            actualDisplay === "TBD" ? "text-xs tracking-wide" : "text-lg",
-          )}
-          title="Official combined actual"
-        >
-          {actualDisplay}
-        </span>
+        {matchupLine}
+        {actualBadge}
       </div>
     </div>
   );
