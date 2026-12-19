@@ -52,13 +52,13 @@ async function getContext(req: any, res: any): Promise<Context | null> {
   const pool = (await db.select().from(poolsTable).where(eq(poolsTable.id, poolId)).limit(1))[0];
   if (!pool) { res.status(404).json({ error: "Pool not found" }); return null; }
   if (pool.poolType !== "nfl_bracket") { res.status(400).json({ error: "Not an NFL bracket pool" }); return null; }
-  const entry = (await db.select({ id: entriesTable.id }).from(entriesTable).where(and(eq(entriesTable.poolId, poolId), eq(entriesTable.userId, req.user.id))).limit(1))[0];
+  const entry = (await db.select({ id: entriesTable.id }).from(entriesTable).where(and(eq(entriesTable.poolId, poolId), eq(entriesTable.userId, req.user!.id))).limit(1))[0];
   if (!entry) { res.status(403).json({ error: "Not a member of this pool" }); return null; }
   return { poolId, pool };
 }
 
-async function pickLocked(ctx: Context, games?: NflBracketGame[]): Promise<boolean> {
-  return isNflBracketLocked(ctx.poolId, ctx.pool.season, ctx.pool.sandboxMode, games);
+async function pickLocked(ctx: Context, games: NflBracketGame[] | undefined, userId: number): Promise<boolean> {
+  return isNflBracketLocked(ctx.poolId, ctx.pool.season, ctx.pool.sandboxMode, games, userId);
 }
 
 function cards(
@@ -131,7 +131,7 @@ router.get("/", requireAuth, async (req, res) => {
     field,
     teamLogos,
     eliminatedTeams,
-    isLocked: await pickLocked(ctx, postseason),
+    isLocked: await pickLocked(ctx, postseason, req.user!.id),
     rounds: cards(slots, picks, postseason, results).map((card) => ({
       ...card,
       pick: picksByGame.get(card.gameId) ?? null,
@@ -140,6 +140,7 @@ router.get("/", requireAuth, async (req, res) => {
 });
 
 async function submitPicks(req: any, res: any) {
+  try {
   const ctx = await getContext(req, res); if (!ctx) return;
   const picks = (req.body as { picks?: unknown }).picks;
   if (!Array.isArray(picks) || !picks.length) { res.status(400).json({ error: "picks must be a non-empty array" }); return; }
@@ -153,8 +154,12 @@ async function submitPicks(req: any, res: any) {
       return;
     }
   }
-  if (await pickLocked(ctx, postseason)) {
-    res.status(400).json({ error: "The NFL bracket is locked; all picks were due before the first Wild Card kickoff" });
+  if (await pickLocked(ctx, postseason, req.user!.id)) {
+    res.status(400).json({
+      error: ctx.pool.sandboxMode
+        ? "This sandbox bracket is locked after simulation started and you have already saved picks."
+        : "The NFL bracket is locked; all picks were due before the first Wild Card kickoff",
+    });
     return;
   }
   const slots = await db.select().from(nflBracketSlotsTable).where(eq(nflBracketSlotsTable.poolId, ctx.poolId));
@@ -163,7 +168,7 @@ async function submitPicks(req: any, res: any) {
     res.status(400).json({ error: "Submit exactly one pick for each of the 13 canonical playoff games" });
     return;
   }
-  const saved = await db.select().from(nflBracketPicksTable).where(and(eq(nflBracketPicksTable.poolId, ctx.poolId), eq(nflBracketPicksTable.userId, req.user.id)));
+  const saved = await db.select().from(nflBracketPicksTable).where(and(eq(nflBracketPicksTable.poolId, ctx.poolId), eq(nflBracketPicksTable.userId, req.user!.id)));
   const predicted = new Map(saved.map((p) => [p.gameSlot, p.predictedWinner]));
   for (const pick of picks as Array<any>) predicted.set(pick.gameId, pick.predictedWinner);
   for (const pick of picks as Array<any>) {
@@ -186,7 +191,6 @@ async function submitPicks(req: any, res: any) {
     }
   }
   let pickConfirmation: ReturnType<typeof makePickConfirmation> | null = null;
-  try {
   await db.transaction(async (tx) => {
     await tx.insert(nflBracketPicksTable).values((picks as Array<any>).map((pick) => {
       const slot = slots.find((row) => row.gameSlot === pick.gameId)!;
@@ -227,19 +231,19 @@ async function submitPicks(req: any, res: any) {
       });
     }
   });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    logger.error({ poolId: ctx.poolId, userId: req.user!.id, err }, "NFL bracket pick save failed");
-    if (/nfl_bracket_picks|relation .* does not exist/i.test(message)) {
-      res.status(503).json({ error: "NFL bracket picks are not available on this server yet. Contact support." });
-      return;
-    }
-    throw err;
-  }
   if (pickConfirmation) {
     deliverPickConfirmation(pickConfirmation, { poolId: ctx.poolId, userId: req.user!.id, sport: ctx.pool.sport });
   }
   res.json({ saved: picks.length });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    logger.error({ poolId: req.params.poolId, userId: req.user?.id, err }, "NFL bracket pick save failed");
+    if (/nfl_bracket_picks|relation .* does not exist/i.test(message)) {
+      res.status(503).json({ error: "NFL bracket picks are not available on this server yet. Contact support." });
+      return;
+    }
+    res.status(500).json({ error: "Could not save bracket. Please try again or contact support." });
+  }
 }
 
 router.post("/", requireAuth, submitPicks);
@@ -263,7 +267,7 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
 router.get("/grid", requireAuth, async (req, res) => {
   const ctx = await getContext(req, res); if (!ctx) return;
   const postseason = ctx.pool.sandboxMode ? [] : await fetchNflPostseasonGames(ctx.pool.season);
-  if (!await pickLocked(ctx, postseason)) {
+  if (!await isNflBracketLocked(ctx.poolId, ctx.pool.season, ctx.pool.sandboxMode, postseason)) {
     res.status(403).json({ error: "The pick grid becomes available once the bracket locks." });
     return;
   }
@@ -322,7 +326,7 @@ router.get("/members/:userId/picks", requireAuth, async (req, res) => {
   const userId = Number(req.params.userId);
   const exists = await db.select({ id: entriesTable.id }).from(entriesTable).where(and(eq(entriesTable.poolId, ctx.poolId), eq(entriesTable.userId, userId))).limit(1);
   if (!exists.length) { res.status(404).json({ error: "Member not found" }); return; }
-  if (userId !== req.user!.id && !await pickLocked(ctx)) {
+  if (userId !== req.user!.id && !await isNflBracketLocked(ctx.poolId, ctx.pool.season, ctx.pool.sandboxMode)) {
     res.status(403).json({ error: "Other players' brackets become available once the bracket locks." });
     return;
   }
