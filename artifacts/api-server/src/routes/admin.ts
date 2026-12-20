@@ -5,6 +5,8 @@ import { eq, and, count, isNotNull, or, ne, inArray } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { processCompletedGames } from "../lib/auto-eliminator";
 import { fetchGamesForDate, fetchIntlGamesForDate } from "../lib/espn";
+import { sendPickReminderEmail } from "../lib/mailer";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -441,6 +443,67 @@ router.post("/pickem/fix-tie-grading", requireAuth, requireAdmin, async (req, re
       score: `${g.awayScore}-${g.homeScore}`,
     })),
   });
+});
+
+/** POST /api/admin/test-pick-reminder-email — live deliverability check (does not write pick_reminders). */
+router.post("/test-pick-reminder-email", requireAuth, requireAdmin, async (req, res) => {
+  const body = req.body as {
+    toEmail?: string;
+    userId?: number;
+    poolId?: number;
+    stage?: "24h" | "final";
+    variant?: "standard" | "multiplier_partial";
+  };
+  const poolId = Number(body.poolId);
+  if (!Number.isFinite(poolId)) {
+    res.status(400).json({ error: "poolId is required" });
+    return;
+  }
+  const stage = body.stage === "final" ? "final" : "24h";
+  const [pool] = await db.select().from(poolsTable).where(eq(poolsTable.id, poolId)).limit(1);
+  if (!pool) {
+    res.status(404).json({ error: "Pool not found" });
+    return;
+  }
+
+  let toEmail = typeof body.toEmail === "string" ? body.toEmail.trim() : "";
+  if (!toEmail && body.userId != null) {
+    const [user] = await db.select({ email: usersTable.email }).from(usersTable)
+      .where(eq(usersTable.id, Number(body.userId))).limit(1);
+    toEmail = user?.email ?? "";
+  }
+  if (!toEmail) {
+    res.status(400).json({ error: "toEmail or userId is required" });
+    return;
+  }
+
+  const appUrl = (process.env.APP_URL ?? "https://survivorsharks.com").replace(/\/+$/, "");
+  const poolLabel = `[TEST] ${pool.name}`;
+  const picksUrl = `${appUrl}/pools/${pool.id}`;
+
+  const variant = body.variant === "multiplier_partial" ? "multiplier_partial" : "standard";
+  const context = variant === "multiplier_partial"
+    ? { kind: "nba_multiplier_partial" as const, lockedCount: 5, cardCap: 8, weekendAnchor: "saturday_lock" as const }
+    : undefined;
+
+  try {
+    const providerMessageId = await sendPickReminderEmail(toEmail, poolLabel, picksUrl, stage, context);
+    logger.info({ toEmail, poolId, stage, variant, providerMessageId }, "Admin test pick reminder sent");
+    res.json({
+      ok: true,
+      toEmail,
+      poolId,
+      stage,
+      variant,
+      providerMessageId,
+      from: "Survivor Sharks <noreply@survivorsharks.com>",
+    });
+  } catch (error) {
+    logger.error({ err: error, toEmail, poolId }, "Admin test pick reminder failed");
+    res.status(502).json({
+      error: error instanceof Error ? error.message : "Failed to send test pick reminder",
+    });
+  }
 });
 
 export default router;
