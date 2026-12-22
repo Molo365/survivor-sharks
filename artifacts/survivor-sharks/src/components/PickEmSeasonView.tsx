@@ -781,20 +781,35 @@ function WeeklyGrid({
     [entries],
   );
 
-  const rows = useMemo(
-    () =>
-      entries.map((e) => {
-        const weekPlayer = weekPlayers.find((p) => p.userId === e.userId);
-        return {
-          ...e,
-          picks: weekPlayer?.picks ?? [],
-          weeklyTiebreakerGuess:
-            (weekPlayer as { weeklyTiebreakerGuess?: number | null } | undefined)
-              ?.weeklyTiebreakerGuess ?? null,
-        };
-      }),
-    [entries, weekPlayers],
-  );
+  const rows = useMemo(() => {
+    const weekByUser = new Map(weekPlayers.map((p) => [p.userId, p]));
+    const merged = entries.map((e) => {
+      const weekPlayer = weekByUser.get(e.userId);
+      return {
+        ...e,
+        picks: weekPlayer?.picks ?? [],
+        weeklyTiebreakerGuess:
+          (weekPlayer as { weeklyTiebreakerGuess?: number | null } | undefined)
+            ?.weeklyTiebreakerGuess ?? null,
+        weekCorrect: weekPlayer?.correct ?? 0,
+        weekTotal: weekPlayer?.total ?? games.length,
+      };
+    });
+    merged.sort((a, b) => {
+      const byWeek = b.weekCorrect - a.weekCorrect;
+      if (byWeek !== 0) return byWeek;
+      return (a.displayName || a.username).localeCompare(
+        b.displayName || b.username,
+      );
+    });
+    let weekRank = 1;
+    return merged.map((row, index, sorted) => {
+      if (index > 0 && row.weekCorrect < sorted[index - 1]!.weekCorrect) {
+        weekRank = index + 1;
+      }
+      return { ...row, weekRank };
+    });
+  }, [entries, weekPlayers, games.length]);
 
   if (entries.length === 0) {
     return (
@@ -892,6 +907,9 @@ function WeeklyGrid({
                       </div>
                     </th>
                   ))}
+                  <th className="px-2 py-2 text-right text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50 whitespace-nowrap">
+                    Week {displayWeek}
+                  </th>
                   <th className="px-3 py-2 text-right text-[11px] font-bold uppercase tracking-widest text-muted-foreground/50 whitespace-nowrap">
                     Season
                   </th>
@@ -934,16 +952,17 @@ function WeeklyGrid({
                         <span
                           className={cn(
                             "font-bebas text-base mr-2 w-5 inline-block text-center",
-                            row.rank === 1
+                            row.weekRank === 1
                               ? "text-yellow-400"
-                              : row.rank === 2
+                              : row.weekRank === 2
                                 ? "text-zinc-300"
-                                : row.rank === 3
+                                : row.weekRank === 3
                                   ? "text-amber-600"
                                   : "text-muted-foreground/40",
                           )}
+                          title={`Season rank ${row.rank}`}
                         >
-                          {row.rank}
+                          {row.weekRank}
                         </span>
                         {row.displayName || row.username}
                         {isMe && (
@@ -1044,6 +1063,14 @@ function WeeklyGrid({
                         );
                       })}
 
+                      <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
+                        <span className="font-bebas text-lg text-foreground">
+                          {row.weekCorrect}
+                        </span>
+                        <span className="font-bebas text-sm text-muted-foreground/40">
+                          /{row.weekTotal}
+                        </span>
+                      </td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         {seasonEntry ? (
                           <>
@@ -1055,7 +1082,7 @@ function WeeklyGrid({
                             </span>
                             {seasonPct !== null && (
                               <div className="text-[10px] text-muted-foreground/50 leading-none">
-                                {seasonPct}%
+                                {seasonPct}% · #{row.rank}
                               </div>
                             )}
                           </>
