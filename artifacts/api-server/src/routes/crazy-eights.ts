@@ -1683,6 +1683,9 @@ router.post("/picks", requireAuth, async (req, res) => {
               username: req.user!.username,
               poolName: pool.name,
               picks: buildConfidenceTeamPickConfirmationItems(currentPicks, confirmationGames),
+              ...(totalPicks < MULTIPLIER_MAX_PICKS
+                ? { pickSubmissionProgress: { locked: totalPicks, required: MULTIPLIER_MAX_PICKS } }
+                : {}),
             });
             await insertPickConfirmation(tx, pickConfirmation, {
               userId,
