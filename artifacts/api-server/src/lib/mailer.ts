@@ -252,6 +252,8 @@ export interface PicksConfirmationEmailInput {
   picks: PickConfirmationItem[];
   /** Compact list for large straight-winner slates (NFL pick-ems). */
   pickLayout?: PickConfirmationEmailLayout;
+  /** Locked vs required picks for the period (NBA multiplier chunk submits). */
+  pickSubmissionProgress?: { locked: number; required: number };
 }
 
 export function createPickConfirmationNumber(): string {
@@ -356,12 +358,24 @@ export function buildPicksConfirmationEmail(input: PicksConfirmationEmailInput):
   const pickIntro = layout === "compact" && pickCount > 1
     ? `${pickCount} picks recorded${slateDay ? ` · ${escapeHtml(slateDay)}` : ""} · times ${escapeHtml("ET")}`
     : null;
-  const subject = `Your picks are confirmed for ${input.poolName}`;
+  const progress = input.pickSubmissionProgress;
+  const isPartialSubmission = progress != null && progress.locked < progress.required;
+  const safeLocked = progress != null ? escapeHtml(String(progress.locked)) : "";
+  const safeRequired = progress != null ? escapeHtml(String(progress.required)) : "";
+  const subject = isPartialSubmission
+    ? `Your partial picks are saved for ${input.poolName}`
+    : `Your picks are confirmed for ${input.poolName}`;
+  const statusLabel = isPartialSubmission ? "Partial picks saved" : "Picks confirmed";
+  const introVerb = isPartialSubmission ? "were saved" : "were recorded";
+  const progressNote = isPartialSubmission
+    ? `<p style="color:#cbd5e1;font-size:14px;margin-top:10px;line-height:1.5">You have <strong>${safeLocked} of ${safeRequired}</strong> picks locked for this weekend. Lock the rest before tip-off.</p>`
+    : "";
   const html = `
     <div style="font-family:sans-serif;max-width:600px;margin:auto;background:#0a0e1a;color:#e2e8f0;padding:40px;border-radius:12px;border:1px solid rgba(30,144,255,0.2)">
       <h1 style="font-size:28px;letter-spacing:4px;color:#1e90ff;margin-bottom:8px">SURVIVOR SHARKS</h1>
-      <p style="color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:2px;margin-bottom:28px">Picks confirmed</p>
-      <p>Hi ${safeUsername}, your latest picks for <strong>${safePoolName}</strong> were recorded.${pickIntro ? ` <span style="color:#94a3b8;font-size:14px">${pickIntro}.</span>` : ""}</p>
+      <p style="color:#94a3b8;font-size:12px;text-transform:uppercase;letter-spacing:2px;margin-bottom:28px">${statusLabel}</p>
+      <p>Hi ${safeUsername}, your latest picks for <strong>${safePoolName}</strong> ${introVerb}.${pickIntro ? ` <span style="color:#94a3b8;font-size:14px">${pickIntro}.</span>` : ""}</p>
+      ${progressNote}
       <div style="margin:22px 0;display:grid;gap:${layout === "compact" ? "6" : "10"}px">${pickRows}</div>
       <div style="padding-top:18px;border-top:1px solid rgba(148,163,184,0.18);font-size:12px;color:#94a3b8;line-height:1.7">
         <div><strong>Submitted:</strong> ${safeSubmittedAt}</div>

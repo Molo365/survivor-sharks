@@ -53,6 +53,25 @@ test("compact NFL layout uses short rows with opponent and kickoff time", () => 
   assert.doesNotMatch(html, /Chicago Bears vs\. Miami Dolphins/);
 });
 
+test("NBA multiplier partial save uses distinct subject and progress copy", () => {
+  const { subject, html } = buildPicksConfirmationEmail({
+    toEmail: "player@example.com",
+    username: "Mimmo",
+    poolName: "NBA MULTIPLIER",
+    confirmationNumber: "confirm-partial",
+    submittedAt: new Date("2026-12-25T13:12:00Z"),
+    pickSubmissionProgress: { locked: 2, required: 8 },
+    picks: [
+      { selection: "San Antonio Spurs (4 pts)" },
+      { selection: "Boston Celtics (3 pts)" },
+    ],
+  });
+  assert.equal(subject, "Your partial picks are saved for NBA MULTIPLIER");
+  assert.match(html, /Partial picks saved/);
+  assert.match(html, /2 of 8/);
+  assert.doesNotMatch(html, /Picks confirmed/);
+});
+
 test("generic confirmation template renders one or many normalized picks", () => {
   const { subject, html } = buildPicksConfirmationEmail({
     toEmail: "player@example.com",
