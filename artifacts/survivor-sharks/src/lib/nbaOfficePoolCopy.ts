@@ -36,6 +36,10 @@ export const NBA_MULTIPLIER_BATCH_LOCK_SENTENCE =
 export const NBA_MULTIPLIER_VISIBILITY_SENTENCE =
   "Other players cannot see your picks on a game until that game tips off.";
 
+/** Grid reveal only — multiplier picks still open on lined games until each tip-off. */
+export const NBA_MULTIPLIER_SATURDAY_REVEAL_SENTENCE =
+  "Saturday at 6:00 PM ET, everyone's locked picks become visible on the weekend grid. You can still submit more batches on any lined game that has not tipped (including Sunday when ESPN posts money lines).";
+
 export const NBA_MULTIPLIER_PICKS_HEADER_BLURB =
   `Submit picks in batches (up to 8 total). Each batch locks permanently; add more when money lines post. ${NBA_MULTIPLIER_VISIBILITY_SENTENCE}`;
 
@@ -46,6 +50,7 @@ export function nbaFastBreakMultiplierLockAndVisibilityRules(): string[] {
   return [
     NBA_MULTIPLIER_LINES_SENTENCE,
     NBA_MULTIPLIER_BATCH_LOCK_SENTENCE,
+    NBA_MULTIPLIER_SATURDAY_REVEAL_SENTENCE,
     NBA_WEEKEND_PICKS_OPEN_SENTENCE,
     PLATFORM_TUESDAY_OPENS_SENTENCE,
     NBA_MULTIPLIER_VISIBILITY_SENTENCE,
