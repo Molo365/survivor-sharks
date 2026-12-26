@@ -421,15 +421,17 @@ export type PickReminderEmailContext =
       weekendAnchor?: NbaWeekendReminderAnchor;
     };
 
-export async function sendPickReminderEmail(
-  toEmail: string,
+const NBA_MULTIPLIER_PARTIAL_EMAIL_FOOTNOTE =
+  "Each lined game locks at tip-off. You can keep adding batches through the weekend when ESPN posts money lines (including Sunday). "
+  + "Saturday at <strong>6 PM ET</strong> is when other players' picks show on the grid — <strong>not</strong> when your card must be full.";
+
+export function buildPickReminderEmail(
   poolName: string,
   picksUrl: string,
   stage: "24h" | "final",
   context?: PickReminderEmailContext,
   nbaWeekendAnchor?: NbaWeekendReminderAnchor,
-): Promise<string | null> {
-  const transport = createTransport();
+): { subject: string; html: string } {
   const urgent = stage === "final";
   const safePoolName = escapeHtml(poolName);
   const safeUrl = escapeHtml(picksUrl);
@@ -455,7 +457,7 @@ export async function sendPickReminderEmail(
     ? weekendAnchor === "first_tip"
       ? "<strong>Weekend games lock at tip-off.</strong> You still have open slots on your multiplier card before the slate gets going."
       : urgent
-        ? "<strong>Saturday day games are coming up.</strong> Finish open slots on your multiplier card before those tips — the pool still locks Saturday at 6 PM ET."
+        ? "<strong>Saturday day games are coming up.</strong> Use open slots on lined games before those tips — you can still add picks Sunday when new money lines post."
         : "You have locked picks on your multiplier card, but you are not at the 8-game cap yet."
     : weekendAnchor === "first_tip"
       ? "<strong>Weekend games lock at tip-off.</strong> Don't wait for Saturday evening if you still need picks."
@@ -463,13 +465,9 @@ export async function sendPickReminderEmail(
         ? "<strong>Your pick deadline is coming up soon.</strong>"
         : "Your next pick window closes within 24 hours.";
 
-  const multiplierFootnote = weekendAnchor === "first_tip"
-    ? "You also get card reminders ~24 hours and ~5–6 hours before <strong>Saturday 6 PM ET</strong> if you are still under the 8-pick cap."
-    : "Individual games lock at tip-off; the pool locks Saturday at <strong>6 PM ET</strong>. We also email ~3–5 hours before the weekend's <strong>first tip</strong>.";
-
   const bodyDetail = multiplierPartial
     ? `<p>You have <strong>${context.lockedCount} of ${context.cardCap}</strong> weekend picks locked in <strong>${safePoolName}</strong>. Submit another batch on any lined game before tip-off — each submit locks permanently. ESPN may post more money lines as the week goes on.</p>
-       <p style="font-size:13px;color:#94a3b8">${multiplierFootnote}</p>`
+       <p style="font-size:13px;color:#94a3b8">${NBA_MULTIPLIER_PARTIAL_EMAIL_FOOTNOTE}</p>`
     : weekendAnchor === "first_tip"
       ? `<p>Make your picks for <strong>${safePoolName}</strong> before the earliest games start. You can still add or change picks on open games until <strong>Saturday 6 PM ET</strong> (and each game locks at its tip-off).</p>`
       : weekendAnchor === "saturday_lock" && urgent
@@ -484,6 +482,19 @@ export async function sendPickReminderEmail(
       <a href="${safeUrl}" style="display:inline-block;padding:14px 32px;background:#1e90ff;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">MAKE PICKS</a>
       <p style="margin-top:24px;font-size:11px;color:#64748b;word-break:break-all">${safeUrl}</p>
     </div>`;
+  return { subject, html };
+}
+
+export async function sendPickReminderEmail(
+  toEmail: string,
+  poolName: string,
+  picksUrl: string,
+  stage: "24h" | "final",
+  context?: PickReminderEmailContext,
+  nbaWeekendAnchor?: NbaWeekendReminderAnchor,
+): Promise<string | null> {
+  const transport = createTransport();
+  const { subject, html } = buildPickReminderEmail(poolName, picksUrl, stage, context, nbaWeekendAnchor);
   if (resend) {
     const { data, error } = await resend.emails.send({ from: RESEND_FROM, to: toEmail, subject, html });
     if (error) throw new Error(`Resend pick reminder email failed: ${error.message}`);
@@ -520,7 +531,7 @@ export async function sendMultiplierLinesReadyEmail(
       : `Money lines are posting — ${linesReadyCount} NBA games ready (${poolName})`;
 
   const cardLine = lockedCount > 0
-    ? `<p>You have <strong>${lockedCount} of ${cardCap}</strong> picks locked. Add another batch on newly lined games before tip-off.</p>`
+    ? `<p>You have <strong>${lockedCount} of ${cardCap}</strong> picks locked. Add another batch on newly lined games before tip-off (including Sunday when lines post late).</p>`
     : `<p>Fast Break Multiplier picks open when ESPN posts money lines. You can submit in batches (up to ${cardCap} total) — each batch locks at submit.</p>`;
 
   const html = `
