@@ -16,6 +16,8 @@ interface TiebreakerActualsCardProps {
   tb2Label?: string;
   abbrLabel1?: string;
   abbrLabel2?: string;
+  /** NHL weekly tiebreakers use combined SOG only. */
+  showSecondaryStat?: boolean;
 }
 
 export function TiebreakerActualsCard({
@@ -26,6 +28,7 @@ export function TiebreakerActualsCard({
   tb2Label = "Combined rushing yards",
   abbrLabel1 = "Pass",
   abbrLabel2 = "Rush",
+  showSecondaryStat = true,
 }: TiebreakerActualsCardProps) {
   const hasPlayers = tiedPlayers.length >= 1;
   return (
@@ -36,7 +39,7 @@ export function TiebreakerActualsCard({
           <p className="text-[10px] text-muted-foreground/60">{tb1Label}</p>
           <p className="font-bebas text-xl text-yellow-300">{actualPassingYards ?? "—"}</p>
         </div>
-        {actualRushingYards != null && (
+        {showSecondaryStat && actualRushingYards != null && (
           <div>
             <p className="text-[10px] text-muted-foreground/60">{tb2Label}</p>
             <p className="font-bebas text-xl text-yellow-300">{actualRushingYards}</p>
@@ -77,13 +80,15 @@ export function TiebreakerActualsCard({
                         <span className="text-yellow-400/70"> (Δ{p.tiebreakerDiff1})</span>
                       )}
                     </span>
-                    <span className="tabular-nums text-muted-foreground/60 shrink-0">
-                      <span className="text-muted-foreground/40">{abbrLabel2} </span>
-                      <span className="text-foreground/80">{p.tiebreakerRushingYardsGuess ?? "—"}</span>
-                      {p.tiebreakerDiff2 != null && (
-                        <span className="text-yellow-400/70"> (Δ{p.tiebreakerDiff2})</span>
-                      )}
-                    </span>
+                    {showSecondaryStat && (
+                      <span className="tabular-nums text-muted-foreground/60 shrink-0">
+                        <span className="text-muted-foreground/40">{abbrLabel2} </span>
+                        <span className="text-foreground/80">{p.tiebreakerRushingYardsGuess ?? "—"}</span>
+                        {p.tiebreakerDiff2 != null && (
+                          <span className="text-yellow-400/70"> (Δ{p.tiebreakerDiff2})</span>
+                        )}
+                      </span>
+                    )}
                   </>
                 )}
               </div>

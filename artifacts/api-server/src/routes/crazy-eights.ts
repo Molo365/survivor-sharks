@@ -700,7 +700,6 @@ router.get("/grid", requireAuth, async (req, res) => {
       })),
       players: Array.from(userMap.values()).map(u => {
         const sogGuess = tbByUser.get(u.userId)?.tiebreakerShotsOnGoal ?? null;
-        const pimGuess = tbByUser.get(u.userId)?.tiebreakerPenaltyMinutes ?? null;
         const tbRevealed = nhlWeekendPoolTiebreakerGuessRevealed({
           pool: { sport: "nhl", poolType: pool.poolType as string, pickFrequency: pool.pickFrequency ?? "weekly", sandboxMode: pool.sandboxMode, isActive: pool.isActive },
           requesterUserId: userId,
@@ -715,7 +714,6 @@ router.get("/grid", requireAuth, async (req, res) => {
           displayName: u.displayName,
           picks: Object.fromEntries(u.picks.entries()),
           tiebreakerShotsOnGoalGuess: tbRevealed ? sogGuess : null,
-          tiebreakerPenaltyMinutesGuess: tbRevealed ? pimGuess : null,
         };
       }),
     });
@@ -1099,7 +1097,6 @@ router.get("/picks", requireAuth, async (req, res) => {
       tiebreakerShotsOnGoal: (entry as any).tiebreakerShotsOnGoal ?? null,
       tiebreakerPenaltyMinutes: (entry as any).tiebreakerPenaltyMinutes ?? null,
       tiebreakerActualShotsOnGoal: tbResolved.tiebreakerActualShotsOnGoal,
-      tiebreakerActualPenaltyMinutes: tbResolved.tiebreakerActualPenaltyMinutes,
       tiebreakerGame: lastGame ? {
         awayTeam: { abbreviation: lastGame.awayTeam.abbreviation, name: lastGame.awayTeam.displayName },
         homeTeam: { abbreviation: lastGame.homeTeam.abbreviation, name: lastGame.homeTeam.displayName },
@@ -2514,7 +2511,7 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
           if (sport === "nhl") {
             const stats = await fetchNhlTiebreakerStats(lastGame.id);
             actualPrimary = stats.shotsOnGoal;
-            actualSecondary = stats.penaltyMinutes;
+            actualSecondary = null;
           } else if (sport === "nba") {
             const stats = await fetchNbaTiebreakerStats(lastGame.id);
             actualPrimary =
@@ -2559,7 +2556,7 @@ router.get("/weekly-leaderboard", requireAuth, async (req, res) => {
       for (const e of tieEntries) {
         if (sport === "nhl") {
           primaryGuessMap.set(e.userId, e.tiebreakerShotsOnGoal ?? null);
-          secondaryGuessMap.set(e.userId, e.tiebreakerPenaltyMinutes ?? null);
+          secondaryGuessMap.set(e.userId, null);
         } else if (sport === "nba") {
           primaryGuessMap.set(e.userId, e.tiebreakerPoints ?? null);
           secondaryGuessMap.set(e.userId, e.tiebreakerThrees ?? null);
@@ -2726,7 +2723,7 @@ router.get("/tiebreaker-summary", requireAuth, async (req, res) => {
     if (sport === "nhl") {
       const stats = await fetchNhlTiebreakerStats(lastGame.id);
       actualStat1 = stats.shotsOnGoal;
-      actualStat2 = stats.penaltyMinutes;
+      actualStat2 = null;
     } else if (sport === "nba") {
       const stats = await fetchNbaTiebreakerStats(lastGame.id);
       actualStat1 = stats.totalPoints ??
@@ -2753,7 +2750,7 @@ router.get("/tiebreaker-summary", requireAuth, async (req, res) => {
       let stat2Guess: number | null = null;
       if (sport === "nhl") {
         stat1Guess = e.tiebreakerShotsOnGoal ?? null;
-        stat2Guess = e.tiebreakerPenaltyMinutes ?? null;
+        stat2Guess = null;
       } else if (sport === "nba") {
         stat1Guess = e.tiebreakerPoints ?? null;
         stat2Guess = e.tiebreakerThrees ?? null;

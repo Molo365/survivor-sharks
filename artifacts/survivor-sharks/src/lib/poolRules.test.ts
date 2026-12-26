@@ -38,7 +38,6 @@ test("returns NHL Hit the Ice rules with weekend days and tiebreakers", () => {
   const sections = new Map(rules.sections.map((section) => [section.heading, section.items]));
   assert.ok(sections.get("How it works")?.[0].includes("Saturday and Sunday"));
   assert.ok(sections.get("Tiebreakers")?.[0].includes("shots on goal"));
-  assert.ok(sections.get("Tiebreakers")?.[0].includes("penalty minutes"));
   assert.ok(sections.get("Every weekend")?.some((item) => item.includes("repeats every weekend")));
   assert.ok(sections.get("Prizes")?.some((item) => item.includes("Prizes are worked out for each weekend.")));
 });

@@ -104,7 +104,6 @@ export async function computePickEmPeriodPrizeByUser(
   let tiebreakerActualRuns: number | null = null;
   let tiebreakerActualStrikeouts: number | null = null;
   let tiebreakerActualShotsOnGoal: number | null = null;
-  let tiebreakerActualPenaltyMinutes: number | null = null;
 
   if (isMlb && target.kind === "date_range") {
     const prevSundayGames = await fetchGamesForDate(sport, target.weekEnd.replace(/-/g, ""));
@@ -146,7 +145,6 @@ export async function computePickEmPeriodPrizeByUser(
       if (tiebreakerGame.isCompleted) {
         const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
         tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-        tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
       }
     }
   }
@@ -181,14 +179,9 @@ export async function computePickEmPeriodPrizeByUser(
             return [r.userId, tb?.tiebreakerShotsOnGoal ?? null];
           }),
         ),
-        new Map(
-          tiedAggregates.map((r) => {
-            const tb = tbNhlEntries?.find((e) => e.userId === r.userId);
-            return [r.userId, tb?.tiebreakerPenaltyMinutes ?? null];
-          }),
-        ),
+        new Map(tiedAggregates.map((r) => [r.userId, null])),
         tiebreakerActualShotsOnGoal,
-        tiebreakerActualPenaltyMinutes,
+        null,
       );
     }
   }

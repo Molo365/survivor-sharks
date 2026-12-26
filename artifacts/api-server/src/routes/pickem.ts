@@ -2685,7 +2685,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
     }
   }
   let tiebreakerActualShotsOnGoal: number | null = null;
-  let tiebreakerActualPenaltyMinutes: number | null = null;
   let tiebreakerColumnHeader: string | undefined;
   let tiebreakerMatchup: TiebreakerMatchupPayload | undefined;
   if (isNhl && !pool.sandboxMode && nhlPrevTiebreakerGames && nhlPrevTiebreakerGames.length > 0) {
@@ -2703,7 +2702,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
     if (tiebreakerGame.isCompleted || tiebreakerGame.status === "final") {
       const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
       tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-      tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
     }
     tiebreakerColumnHeader = formatNhlSogTiebreakerColumnHeader(
       tiebreakerGame.awayTeam.abbreviation,
@@ -2747,17 +2745,14 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
           }),
         );
         const secondaryGuesses = new Map<number, number | null>(
-          tiedAggregates.map((r) => {
-            const tb = tbNhlEntries?.find((e) => e.userId === r.userId);
-            return [r.userId, tb?.tiebreakerPenaltyMinutes ?? null];
-          }),
+          tiedAggregates.map((r) => [r.userId, null]),
         );
         tiebreakWinnerIds = resolveSequentialTiebreaker(
           tiedAggregates.map((r) => r.userId),
           primaryGuesses,
           secondaryGuesses,
           tiebreakerActualShotsOnGoal,
-          tiebreakerActualPenaltyMinutes,
+          null,
         );
       }
     }
@@ -2922,8 +2917,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
       ? Math.abs(runsGuess - tiebreakerActualRuns) : null;
     const nhlTb = nhlTiebreakerByUser.get(row.userId);
     const shotsGuess = nhlTb?.tiebreakerShotsOnGoal ?? null;
-    const pimGuess = nhlTb?.tiebreakerPenaltyMinutes ?? null;
-    // Display the primary difference, never a shots + penalty-minutes sum.
     const nhlDiff = isNhl && tiebreakerActualShotsOnGoal != null && shotsGuess != null
       ? Math.abs(shotsGuess - tiebreakerActualShotsOnGoal) : null;
     const kickoffReveal = shouldRevealTiebreakerGuess({
@@ -2936,7 +2929,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
     const showRuns = revealTiebreakerGuessForStandings(pool, runsGuess, kickoffReveal);
     const showStrikes = revealTiebreakerGuessForStandings(pool, strikesGuess, kickoffReveal);
     const showShots = revealTiebreakerGuessForStandings(pool, shotsGuess, kickoffReveal);
-    const showPim = revealTiebreakerGuessForStandings(pool, pimGuess, kickoffReveal);
     return {
       rank: weekRank,
       userId: row.userId,
@@ -2951,7 +2943,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
       tiebreakerStrikeoutsGuess: isMlb ? (showStrikes ? strikesGuess : null) : undefined,
       tiebreakerRunsDiff: isMlb ? runsDiff : undefined,
       tiebreakerShotsOnGoalGuess: isNhl ? (showShots ? shotsGuess : null) : undefined,
-      tiebreakerPenaltyMinutesGuess: isNhl ? (showPim ? pimGuess : null) : undefined,
       tiebreakerNhlDiff: isNhl ? nhlDiff : undefined,
     };
   });
@@ -2970,7 +2961,6 @@ router.get("/prev-week-results", requireAuth, async (req, res) => {
     tiebreakerActualRuns: isMlb ? tiebreakerActualRuns : undefined,
     tiebreakerActualStrikeouts: isMlb ? tiebreakerActualStrikeouts : undefined,
     tiebreakerActualShotsOnGoal: isNhl ? tiebreakerActualShotsOnGoal : undefined,
-    tiebreakerActualPenaltyMinutes: isNhl ? tiebreakerActualPenaltyMinutes : undefined,
     tiebreakerColumnHeader,
     tiebreakerMatchup,
     ...(weeklyPickEmPayoutModel ? { weeklyPickEmPayoutModel } : {}),
@@ -3554,7 +3544,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
 
   // NHL actuals: last Sunday game on the leaderboard slate (same week as picks / periodStart).
   let tiebreakerActualShotsOnGoal: number | null = null;
-  let tiebreakerActualPenaltyMinutes: number | null = null;
   let leaderboardTiebreakerColumnHeader: string | undefined;
   let leaderboardTiebreakerMatchup: TiebreakerMatchupPayload | undefined;
   const nhlLbSundayEt =
@@ -3635,7 +3624,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       } else if (shouldLoadTiebreakerActuals) {
         const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
         tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-        tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
         if (
           tiebreakerActualShotsOnGoal == null
           && storedTiebreaker?.actualShotsOnGoal != null
@@ -3723,7 +3711,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     if (tbCompleted) {
       const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
       tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-      tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
     }
     leaderboardTiebreakerColumnHeader = formatNhlSogTiebreakerColumnHeader(
       tiebreakerGame.awayTeam.abbreviation,
@@ -3806,7 +3793,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
         : null;
     const nhlTb = nhlTiebreakerByUser.get(row.userId);
     const shotsGuess = nhlTb?.tiebreakerShotsOnGoal ?? null;
-    const pimGuess = nhlTb?.tiebreakerPenaltyMinutes ?? null;
     const nhlDiff =
       isNhl &&
       tiebreakerActualShotsOnGoal != null &&
@@ -3846,7 +3832,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     const showRuns = revealTiebreakerGuessForStandings(pool, runsGuess, tiebreakerStandingsReveal);
     const showStrikes = revealTiebreakerGuessForStandings(pool, strikesGuess, tiebreakerStandingsReveal);
     const showShots = revealTiebreakerGuessForStandings(pool, shotsGuess, tiebreakerStandingsReveal);
-    const showPim = revealTiebreakerGuessForStandings(pool, pimGuess, tiebreakerStandingsReveal);
     const showPoints = revealTiebreakerGuessForStandings(pool, pointsGuess, tiebreakerStandingsReveal);
     return {
       rank: lbRank,
@@ -3888,7 +3873,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
       tiebreakerStrikeoutsGuess: isMlb ? (showStrikes ? strikesGuess : null) : undefined,
       tiebreakerRunsDiff: isMlb ? runsDiff : undefined,
       tiebreakerShotsOnGoalGuess: isNhl ? (showShots ? shotsGuess : null) : undefined,
-      tiebreakerPenaltyMinutesGuess: isNhl ? (showPim ? pimGuess : null) : undefined,
       tiebreakerNhlDiff: isNhl ? nhlDiff : undefined,
       tiebreakerPointsGuess: isAts ? (showPoints ? pointsGuess : null) : undefined,
       tiebreakerPointsDiff: isAts ? nbaPtsDiff : undefined,
@@ -3984,7 +3968,6 @@ router.get("/leaderboard", requireAuth, async (req, res) => {
     tiebreakerActualRuns: isMlb ? tiebreakerActualRuns : undefined,
     tiebreakerActualStrikeouts: isMlb ? tiebreakerActualStrikeouts : undefined,
     tiebreakerActualShotsOnGoal: isNhl ? tiebreakerActualShotsOnGoal : undefined,
-    tiebreakerActualPenaltyMinutes: isNhl ? tiebreakerActualPenaltyMinutes : undefined,
     tiebreakerActualPoints: isAts ? tiebreakerActualPoints : undefined,
     tiebreakerGameStarted: (isNhl && isWeekly) || isAts ? tiebreakerGameStarted : undefined,
     tiebreakerColumnHeader: leaderboardTiebreakerColumnHeader,

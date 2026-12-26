@@ -507,15 +507,17 @@ export function CrazyEightsLeaderboard({
       tiebreakerDiff1: p.diff1,
       tiebreakerDiff2: p.diff2,
     }));
+    const showSecondary = sport !== "nhl";
     return (
       <TiebreakerActualsCard
         actualPassingYards={tiebreakerData.actualStat1 ?? null}
-        actualRushingYards={tiebreakerData.actualStat2 ?? null}
+        actualRushingYards={showSecondary ? (tiebreakerData.actualStat2 ?? null) : null}
         tiedPlayers={mappedPlayers}
         tb1Label={labels.tb1Label}
         tb2Label={labels.tb2Label}
         abbrLabel1={labels.abbrLabel1}
         abbrLabel2={labels.abbrLabel2}
+        showSecondaryStat={showSecondary}
       />
     );
   }
