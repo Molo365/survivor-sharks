@@ -109,7 +109,6 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
       || (tiebreakerGame.homeScore != null && tiebreakerGame.awayScore != null);
 
   let tiebreakerActualShotsOnGoal: number | null = null;
-  let tiebreakerActualPenaltyMinutes: number | null = null;
 
   if (
     storedTiebreaker?.actualShotsOnGoal != null
@@ -119,7 +118,6 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
   } else if (shouldLoadTiebreakerActuals) {
     const stats = await fetchNhlTiebreakerStats(tiebreakerGame.id);
     tiebreakerActualShotsOnGoal = stats.shotsOnGoal;
-    tiebreakerActualPenaltyMinutes = stats.penaltyMinutes;
     if (
       tiebreakerActualShotsOnGoal == null
       && storedTiebreaker?.actualShotsOnGoal != null
@@ -132,7 +130,6 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
     ) {
       const storedStats = await fetchNhlTiebreakerStats(storedTiebreaker.gameId);
       tiebreakerActualShotsOnGoal = storedStats.shotsOnGoal;
-      tiebreakerActualPenaltyMinutes = storedStats.penaltyMinutes;
     }
     if (!sandboxMode && stats.shotsOnGoal != null) {
       await upsertNhlPickemWeekTiebreakerActual(
@@ -146,20 +143,10 @@ export async function resolveNhlWeeklyTiebreakerActuals(opts: {
     tiebreakerActualShotsOnGoal = storedTiebreaker.actualShotsOnGoal;
   }
 
-  if (
-    tiebreakerActualShotsOnGoal != null
-    && storedTiebreaker?.gameId
-    && storedTiebreaker.gameId !== tiebreakerGame.id
-    && tiebreakerActualPenaltyMinutes == null
-  ) {
-    const storedStats = await fetchNhlTiebreakerStats(storedTiebreaker.gameId);
-    tiebreakerActualPenaltyMinutes = storedStats.penaltyMinutes;
-  }
-
   return {
     tiebreakerGame,
     tiebreakerActualShotsOnGoal,
-    tiebreakerActualPenaltyMinutes,
+    tiebreakerActualPenaltyMinutes: null,
   };
 }
 

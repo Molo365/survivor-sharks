@@ -510,8 +510,7 @@ function LockedPicksView({
   const { toast } = useToast();
   const nhlNeedsTiebreaker = !readOnlyHistoric && isNhl && tiebreakerShotsOnGoal === null;
   const nbaNeedsTiebreaker = !readOnlyHistoric && isNba && !isMultiplier && (tiebreakerPoints ?? null) === null;
-  const showNhlTiebreakerActuals =
-    isNhl && (tiebreakerActualShotsOnGoal != null || tiebreakerActualPenaltyMinutes != null);
+  const showNhlTiebreakerActuals = isNhl && tiebreakerActualShotsOnGoal != null;
 
   return (
     <div className="space-y-6">
@@ -562,17 +561,9 @@ function LockedPicksView({
       {!isMultiplier && showNhlTiebreakerActuals && (
         <div className="rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3">
           <p className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 mb-2">Tiebreaker actual</p>
-          <div className="flex gap-6">
-            <div>
-              <p className="text-[10px] text-muted-foreground/60">{tiebreakerStatLabel("nhl")}</p>
-              <p className="font-bebas text-xl text-yellow-300">{tiebreakerActualShotsOnGoal ?? "—"}</p>
-            </div>
-            {tiebreakerActualPenaltyMinutes != null && (
-              <div>
-                <p className="text-[10px] text-muted-foreground/60">Combined penalty minutes</p>
-                <p className="font-bebas text-xl text-yellow-300">{tiebreakerActualPenaltyMinutes}</p>
-              </div>
-            )}
+          <div>
+            <p className="text-[10px] text-muted-foreground/60">{tiebreakerStatLabel("nhl")}</p>
+            <p className="font-bebas text-xl text-yellow-300">{tiebreakerActualShotsOnGoal}</p>
           </div>
         </div>
       )}

@@ -5280,7 +5280,7 @@ export function PickEmView({ poolId, poolName, poolDescription, commissionerId, 
                     </p>
                     <p className="text-xs text-yellow-400/70 mt-0.5 leading-snug">
                       {isNhl
-                        ? "When you submit today you'll be asked to guess combined shots on goal and penalty minutes for the weekend's latest-starting game. Shots difference decides first; penalty minutes only break a shots-difference tie."
+                        ? "When you submit today you'll be asked to guess combined shots on goal (both teams) on the weekend's latest-starting game. Closest guess wins ties."
                         : "When you submit today you'll be asked for combined runs scored on the last game of today's slate."}
                     </p>
                   </div>

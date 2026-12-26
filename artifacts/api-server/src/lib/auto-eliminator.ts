@@ -4596,20 +4596,18 @@ export async function processPickEmResults(): Promise<{
         if (!scoreByUser.has(userId)) scoreByUser.set(userId, 0);
       }
 
-      // 3. Fetch tiebreaker actuals: shots on goal (primary) + penalty minutes
-      //    (secondary) for the latest-starting game of the complete weekend. Sequential
-      //    resolution: shots alone decides; PIM breaks a shots-tied tie only.
-      //    Falls back to even split if ESPN stats are unavailable.
+      // 3. Fetch combined shots on goal for the latest-starting game of the complete
+      //    weekend. Closest SOG guess wins; falls back to even split if unavailable.
       const nhlTiebreakerGame = nhlWeekendGames[nhlWeekendGames.length - 1] ?? null;
       let actualPrimary: number | null = null;
       let actualSecondary: number | null = null;
       if (nhlTiebreakerGame?.isCompleted) {
         const tbStats = await fetchNhlTiebreakerStats(nhlTiebreakerGame.id);
         actualPrimary = tbStats.shotsOnGoal ?? null;
-        actualSecondary = tbStats.penaltyMinutes ?? null;
+        actualSecondary = null;
       }
 
-      // Fetch each user's tiebreaker guess (shots on goal + penalty minutes)
+      // Fetch each user's tiebreaker guess (shots on goal)
       // stored on their entry row at pick-submission time.
       const entryTbRows = await db
         .select({
@@ -4624,7 +4622,7 @@ export async function processPickEmResults(): Promise<{
       const secondaryGuessByUser = new Map<number, number | null>();
       for (const e of entryTbRows) {
         primaryGuessByUser.set(e.userId, e.tbShots ?? null);
-        secondaryGuessByUser.set(e.userId, e.tbPim ?? null);
+        secondaryGuessByUser.set(e.userId, null);
       }
 
       // 4. Group players by correct count.
@@ -4635,9 +4633,7 @@ export async function processPickEmResults(): Promise<{
       }
       const sortedScores = [...byScore.keys()].sort((a, b) => b - a);
 
-      // 5. Build finish-position groups using sequential tiebreaker resolution.
-      //    Primary stat (shots on goal) decides alone; secondary (penalty minutes)
-      //    breaks a primary-stat tie. Tied on both → co-winner even split.
+      // 5. Build finish-position groups using closest SOG guess; tied → co-winner split.
       const groups: number[][] = [];
       for (const score of sortedScores) {
         let remainingIds = [...byScore.get(score)!];
@@ -5722,8 +5718,7 @@ async function resolveMlbTiebreakerForPeriod(
 }
 
 /**
- * NHL tiebreaker: combined shots on goal + combined penalty minutes for the
- * last completed game of the weekend (fetched from ESPN boxscore).
+ * NHL tiebreaker: combined shots on goal for the last completed game of the weekend.
  */
 async function resolveNhlTiebreakerForPeriod(
   poolId: number,
@@ -5731,19 +5726,19 @@ async function resolveNhlTiebreakerForPeriod(
   lastGame: EspnGame,
 ): Promise<number[]> {
   const stats = await fetchNhlTiebreakerStats(lastGame.id);
-  if (stats.shotsOnGoal === null && stats.penaltyMinutes === null) {
+  if (stats.shotsOnGoal === null) {
     logger.warn({ poolId, gameId: lastGame.id }, "Crazy 8's NHL: tiebreaker stats unavailable → split pot");
     return tiedUserIds;
   }
 
   const entries = await db
-    .select({ userId: entriesTable.userId, sog: entriesTable.tiebreakerShotsOnGoal, pim: entriesTable.tiebreakerPenaltyMinutes })
+    .select({ userId: entriesTable.userId, sog: entriesTable.tiebreakerShotsOnGoal })
     .from(entriesTable)
     .where(and(eq(entriesTable.poolId, poolId), inArray(entriesTable.userId, tiedUserIds)));
 
   return resolveTiebreakerByProximity(
-    entries.map((e) => ({ userId: e.userId, primary: e.sog, secondary: e.pim })),
-    { primary: stats.shotsOnGoal, secondary: stats.penaltyMinutes },
+    entries.map((e) => ({ userId: e.userId, primary: e.sog, secondary: null })),
+    { primary: stats.shotsOnGoal, secondary: null },
   );
 }
 
