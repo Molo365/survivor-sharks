@@ -629,7 +629,9 @@ export function CrazyEightsLeaderboard({
                 : nhlData?.tiebreakerActualShotsOnGoal;
               const rowGrid = showTb
                 ? "grid-cols-[2.25rem_minmax(0,1fr)_2.5rem_3rem_minmax(5.75rem,6.75rem)] sm:grid-cols-[2.5rem_minmax(0,1.15fr)_minmax(8rem,1fr)_4rem_minmax(5rem,5.75rem)]"
-                : "grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(3.5rem,4.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(9rem,1fr)_4.5rem]";
+                : isMultiplierBoard
+                  ? "grid-cols-[2.25rem_minmax(0,1fr)_3.25rem_minmax(4.75rem,5.5rem)] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_3.75rem_minmax(5rem,5.75rem)]"
+                  : "grid-cols-[2.25rem_minmax(0,1fr)_2.75rem_minmax(3.5rem,4.25rem)] sm:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(9rem,1fr)_4.5rem]";
               return (
                 <>
                   <div
@@ -644,7 +646,7 @@ export function CrazyEightsLeaderboard({
                       <span className="sm:hidden">W-L</span>
                       <span className="hidden sm:inline">Wins & losses</span>
                     </span>
-                    <span className="text-right pr-1">Points</span>
+                    <span className="text-right pr-1">{isMultiplierBoard ? "Pts" : "Points"}</span>
                     {showTb && nhlData.tiebreakerColumnHeader && (
                       <TiebreakerStandingsColumnHeader
                         sport={tbSport}
@@ -705,15 +707,33 @@ export function CrazyEightsLeaderboard({
                             pending={player.pending}
                             total={player.total}
                           />
-                          <div className="text-right pr-1">
-                            <span className={cn(
-                              "font-bebas text-xl sm:text-2xl leading-none tabular-nums",
-                              player.pointsEarned > 0 ? "text-green-400" : "text-muted-foreground/45",
-                            )}>
-                              {pointsDisplay.main}
-                            </span>
-                            {pointsDisplay.suffix != null && (
-                              <span className="font-bebas text-sm text-muted-foreground/40">{pointsDisplay.suffix}</span>
+                          <div className="text-right pr-1 tabular-nums">
+                            {isMultiplierBoard && pointsDisplay.suffix != null ? (
+                              <>
+                                <div
+                                  className={cn(
+                                    "font-bebas text-lg sm:text-xl leading-none",
+                                    player.pointsEarned > 0 ? "text-green-400" : "text-muted-foreground/45",
+                                  )}
+                                >
+                                  {pointsDisplay.main}
+                                </div>
+                                <div className="font-bebas text-xs sm:text-sm leading-none mt-0.5 text-muted-foreground/45">
+                                  {`of ${pointsDisplay.suffix.replace(/^\//, "")}`}
+                                </div>
+                              </>
+                            ) : (
+                              <span
+                                className={cn(
+                                  "font-bebas text-xl sm:text-2xl leading-none",
+                                  player.pointsEarned > 0 ? "text-green-400" : "text-muted-foreground/45",
+                                )}
+                              >
+                                {pointsDisplay.main}
+                                {pointsDisplay.suffix != null && (
+                                  <span className="font-bebas text-sm text-muted-foreground/40">{pointsDisplay.suffix}</span>
+                                )}
+                              </span>
                             )}
                             <p className="text-[9px] text-muted-foreground/50 leading-tight mt-0.5 hidden sm:block">{pointsLine}</p>
                           </div>

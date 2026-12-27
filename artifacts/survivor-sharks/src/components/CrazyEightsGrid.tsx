@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 import {
   crazyEightsGridCellPointsLabel,
   crazyEightsWeekendPointsSummary,
+  formatCrazyEightsPointsValue,
   formatCrazyEightsWeekendPointsLabel,
+  isFastBreakMultiplierPoolType,
 } from "@/lib/crazyEightsScoring";
 import { ChevronLeft, ChevronRight, AlertCircle, Users } from "lucide-react";
 import {
@@ -69,6 +71,9 @@ interface GridResponse {
   games: GameSummary[];
   players: PlayerRow[];
 }
+
+const STICKY_PLAYER_MIN_W = 120;
+const STICKY_PTS_W = 58;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -277,7 +282,7 @@ export function CrazyEightsGrid({
   );
   const displayGames = (data?.games ?? []).filter((g) => pickedGameIds.has(g.id));
   const poolType = data?.poolType ?? "crazy_8s";
-  const isMultiplier = poolType === "fast_break_multiplier";
+  const isMultiplier = isFastBreakMultiplierPoolType(poolType);
   const showTbCol =
     (isNhl || isNba) && !isMultiplier && !!data?.tiebreakerColumnHeader;
   const tbSport = isNba ? "nba" : "nhl";
@@ -355,11 +360,14 @@ export function CrazyEightsGrid({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border/40 bg-muted/30">
-                <th className="sticky left-0 z-10 bg-muted/60 backdrop-blur-sm text-left px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap min-w-[130px] border-r border-border/40">
+                <th
+                  className="sticky left-0 z-10 bg-muted/60 backdrop-blur-sm text-left px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground whitespace-nowrap border-r border-border/40"
+                  style={{ minWidth: STICKY_PLAYER_MIN_W, width: STICKY_PLAYER_MIN_W }}
+                >
                   Player
                 </th>
                 {displayGames.map((game) => (
-                  <th key={game.id} className="px-1 py-2 border-r border-border/20 last:border-r-0">
+                  <th key={game.id} className="px-1 py-2 border-r border-border/20">
                     <GameHeader game={game} />
                   </th>
                 ))}
@@ -373,6 +381,12 @@ export function CrazyEightsGrid({
                     />
                   </th>
                 )}
+                <th
+                  className="sticky right-0 z-10 bg-muted/60 backdrop-blur-sm text-right px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-l border-border/40"
+                  style={{ minWidth: STICKY_PTS_W, width: STICKY_PTS_W }}
+                >
+                  Pts
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -387,19 +401,17 @@ export function CrazyEightsGrid({
                       rowIdx % 2 === 0 ? "bg-card/30" : "bg-card/10",
                     )}
                   >
-                    <td className="sticky left-0 z-10 bg-card/80 backdrop-blur-sm border-r border-border/40 px-3 py-2 whitespace-nowrap">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm truncate max-w-[90px] flex items-center gap-1.5 min-w-0">
-                          <PickStatusIndicator
-                            status={pickStatusByUserId.get(player.userId)}
-                            className="shrink-0"
-                          />
-                          {player.displayName ?? player.username}
-                        </span>
-                        <span className="text-[9px] text-purple-300 font-bold shrink-0 font-mono whitespace-nowrap">
-                          {totalLabel}
-                        </span>
-                      </div>
+                    <td
+                      className="sticky left-0 z-10 bg-card/80 backdrop-blur-sm border-r border-border/40 px-3 py-2 whitespace-nowrap"
+                      style={{ minWidth: STICKY_PLAYER_MIN_W, width: STICKY_PLAYER_MIN_W }}
+                    >
+                      <span className="font-semibold text-sm truncate flex items-center gap-1.5 min-w-0">
+                        <PickStatusIndicator
+                          status={pickStatusByUserId.get(player.userId)}
+                          className="shrink-0"
+                        />
+                        {player.displayName ?? player.username}
+                      </span>
                     </td>
                     {displayGames.map((game) => (
                       <td key={game.id} className="px-1 py-1 border-r border-border/20 last:border-r-0">
@@ -413,6 +425,25 @@ export function CrazyEightsGrid({
                         />
                       </td>
                     )}
+                    <td
+                      className="sticky right-0 z-10 bg-card/80 backdrop-blur-sm border-l border-border/40 px-2 py-2 text-right align-middle"
+                      style={{ minWidth: STICKY_PTS_W, width: STICKY_PTS_W }}
+                    >
+                      {isMultiplier && !summary.allSettled ? (
+                        <div className="flex flex-col items-end leading-tight tabular-nums">
+                          <span className="font-mono text-xs font-bold text-purple-300">
+                            {formatCrazyEightsPointsValue(summary.earned, poolType, { hasMultiplierOdds: true })}
+                          </span>
+                          <span className="text-[9px] text-muted-foreground/55 font-mono">
+                            /{formatCrazyEightsPointsValue(summary.ceiling, poolType, { hasMultiplierOdds: true })}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="font-mono text-xs font-bold text-purple-300 tabular-nums">
+                          {totalLabel}
+                        </span>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
