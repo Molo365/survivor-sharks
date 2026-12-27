@@ -17,6 +17,7 @@ import {
 import type { TiebreakerMatchupGame } from "@/components/TiebreakerGuessDialogUi";
 import {
   crazyEightsCorrectPickPoints,
+  crazyEightsWeekendPointsSummary,
   formatCrazyEightsPointsValue,
   isFastBreakMultiplierPoolType,
   roundFastBreakMultiplierPoints,
@@ -150,6 +151,51 @@ function getCurrentNhlSat(): string {
   return new Date(dt.getTime() - daysBack * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** Any Fri–Sun ET calendar day → Friday anchor for NBA weekend grid API. */
+function nbaWeekendFridayAnchor(anyEtDate: string): string {
+  const [y, m, d] = anyEtDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dow = dt.getUTCDay();
+  const daysBack = (dow + 2) % 7;
+  return new Date(dt.getTime() - daysBack * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+function gameEtDateFromIso(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+}
+
+function shortMonthDay(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function buildGameDateById(games: unknown[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const raw of games) {
+    const g = raw as { id?: string; startTime?: string };
+    if (g.id && g.startTime) {
+      map.set(g.id, gameEtDateFromIso(g.startTime));
+    }
+  }
+  return map;
+}
+
+function picksOnEtDate(
+  picks: Record<string, PlayerPick>,
+  gameDateById: Map<string, string>,
+  dayEt: string,
+): Record<string, PlayerPick> {
+  const out: Record<string, PlayerPick> = {};
+  for (const [gameId, pick] of Object.entries(picks)) {
+    if (gameDateById.get(gameId) === dayEt) out[gameId] = pick;
+  }
+  return out;
+}
+
 function authedFetch<T>(url: string): Promise<T> {
   const token = localStorage.getItem("auth_token");
   return fetch(url, {
@@ -238,6 +284,31 @@ function WeekendPickRecord({
   );
 }
 
+/** Compact W–L–P for a single day cell (more breathing room than one squished weekend column). */
+function WeekendDayRecordMini({
+  won,
+  lost,
+  pending,
+}: {
+  won: number;
+  lost: number;
+  pending: number;
+}) {
+  return (
+    <div className="tabular-nums font-bebas text-[11px] leading-none mt-0.5 text-muted-foreground/80">
+      <span className="text-green-400/95">{won}</span>
+      <span className="text-muted-foreground/35 mx-px">-</span>
+      <span className="text-red-400/95">{lost}</span>
+      {pending > 0 && (
+        <>
+          <span className="text-muted-foreground/35 mx-px">-</span>
+          <span className="text-muted-foreground/70">{pending}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
 function formatWeekendPointsLabel(
   pointsEarned: number,
   pointsPossible: number,
@@ -282,10 +353,24 @@ function tbLabels(sport: string): { tb1Label: string; tb2Label: string; abbrLabe
 // ── Day pick detail panel ─────────────────────────────────────────────────────
 // Fetches the grid for a specific date and shows one player's 8 picks.
 
-function CrazyEightsDayPanel({ poolId, userId, date }: { poolId: number; userId: number; date: string }) {
+function CrazyEightsDayPanel({
+  poolId,
+  userId,
+  date,
+  sport = "mlb",
+  poolType = "crazy_8s",
+}: {
+  poolId: number;
+  userId: number;
+  date: string;
+  sport?: string;
+  poolType?: string;
+}) {
+  const gridDate = sport === "nba" ? nbaWeekendFridayAnchor(date) : date;
   const { data, isLoading } = useQuery<GridResponse>({
-    queryKey: ["crazy-eights-grid", poolId, date],
-    queryFn: () => authedFetch<GridResponse>(`/api/pools/${poolId}/crazy-eights/grid?date=${date}`),
+    queryKey: ["crazy-eights-grid", poolId, gridDate, sport, date],
+    queryFn: () =>
+      authedFetch<GridResponse>(`/api/pools/${poolId}/crazy-eights/grid?date=${gridDate}`),
     staleTime: 30_000,
   });
 
@@ -298,7 +383,15 @@ function CrazyEightsDayPanel({ poolId, userId, date }: { poolId: number; userId:
   }
 
   const playerRow = data?.players.find((p) => p.userId === userId);
-  const picks = playerRow ? Object.values(playerRow.picks) : [];
+  const gameDateById = buildGameDateById(data?.games ?? []);
+  const dayPicks = playerRow
+    ? Object.entries(playerRow.picks).filter(([gameId]) =>
+        sport === "nba" ? gameDateById.get(gameId) === date : true,
+      )
+    : [];
+  const picks = dayPicks.map(([, pick]) => pick);
+  const effectivePoolType = data?.poolType ?? poolType;
+  const isMultiplier = isFastBreakMultiplierPoolType(effectivePoolType);
 
   if (picks.length === 0) {
     return (
@@ -350,16 +443,34 @@ function CrazyEightsDayPanel({ poolId, userId, date }: { poolId: number; userId:
             </span>
           </div>
 
-          {/* Confidence points */}
-          <span className={cn(
-            "font-bebas text-lg leading-none shrink-0 tabular-nums",
-            pick.result === "correct" ? "text-green-400"
-              : pick.result === "incorrect" ? "text-red-400/60"
-              : "text-muted-foreground/50",
-          )}>
-            {pick.confidencePoints ?? "—"}
-          </span>
-          <span className="text-[9px] text-muted-foreground/40 shrink-0">pts</span>
+          {/* Confidence points (× odds for multiplier) */}
+          <div className="text-right shrink-0 tabular-nums">
+            <span
+              className={cn(
+                "font-bebas text-lg leading-none",
+                pick.result === "correct"
+                  ? "text-green-400"
+                  : pick.result === "incorrect"
+                  ? "text-red-400/60"
+                  : "text-muted-foreground/50",
+              )}
+            >
+              {formatCrazyEightsPointsValue(
+                isMultiplier && pick.result === "correct"
+                  ? crazyEightsCorrectPickPoints(effectivePoolType, pick)
+                  : (pick.confidencePoints ?? 0),
+                effectivePoolType,
+                { hasMultiplierOdds: isMultiplier },
+              )}
+            </span>
+            {isMultiplier && (
+              <div className="text-[9px] text-muted-foreground/45 leading-none mt-0.5">
+                conf {pick.confidencePoints ?? "—"}
+                {pick.lockedDecimalOdds != null && ` × ${pick.lockedDecimalOdds.toFixed(2)}`}
+              </div>
+            )}
+            {!isMultiplier && <span className="text-[9px] text-muted-foreground/40">pts</span>}
+          </div>
         </div>
       ))}
     </div>
@@ -622,6 +733,195 @@ export function CrazyEightsLeaderboard({
         ) : (
           <div className="rounded-xl border border-border/40 overflow-hidden">
             {(() => {
+              if (isMultiplierBoard && isNba && nhlData) {
+                const todayEt = getTodayEt();
+                const fridayAnchor = nhlData.date;
+                const weekendDays = [
+                  fridayAnchor,
+                  offsetDate(fridayAnchor, 1),
+                  offsetDate(fridayAnchor, 2),
+                ];
+                const gameDateById = buildGameDateById(nhlData.games);
+
+                return (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[340px] border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-muted/[0.06] border-b border-border/30 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-muted-foreground/55">
+                          <th className="sticky left-0 z-10 bg-card/95 backdrop-blur-sm text-left px-3 py-2.5 min-w-[7.5rem] sm:min-w-[9rem] font-bold">
+                            Player
+                          </th>
+                          {weekendDays.map((date) => (
+                            <th key={date} className="px-1 py-2 text-center font-bold normal-case">
+                              <div>{dayAbbrev(date)}</div>
+                              <div className="text-[8px] font-semibold text-muted-foreground/45 tracking-normal">
+                                {shortMonthDay(date)}
+                              </div>
+                            </th>
+                          ))}
+                          <th className="px-3 py-2.5 text-right pr-3 font-bold">Pts</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ranked.map((player, idx) => {
+                          const rank = idx + 1;
+                          const isMe = player.userId === user?.id;
+                          const isPanelOpen = openCell?.userId === player.userId;
+                          const allDone = player.pending === 0;
+                          const pointsDisplay = formatWeekendPointsDisplay(
+                            player.pointsEarned,
+                            player.pointsPossible,
+                            allDone,
+                            boardPoolType,
+                          );
+                          const rowBg = isMe
+                            ? "bg-purple-500/[0.06]"
+                            : idx % 2 === 1
+                            ? "bg-muted/[0.02]"
+                            : "bg-transparent";
+
+                          return (
+                            <Fragment key={player.userId}>
+                              <tr className={cn("border-b border-border/15", rowBg, isPanelOpen && "border-b-0")}>
+                                <td
+                                  className={cn(
+                                    "sticky left-0 z-10 px-3 py-2.5 border-r border-border/20 min-w-[7.5rem] sm:min-w-[9rem]",
+                                    isMe ? "bg-[hsl(215,50%,7%)]" : "bg-card",
+                                  )}
+                                >
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <RankBadge rank={rank} />
+                                    <PickStatusIndicator
+                                      status={pickStatusByUserId.get(player.userId)}
+                                      className="shrink-0"
+                                    />
+                                    <span
+                                      className={cn(
+                                        "font-semibold text-sm truncate",
+                                        isMe ? "text-purple-300" : "text-foreground",
+                                      )}
+                                    >
+                                      {player.displayName ?? player.username}
+                                    </span>
+                                    {isMe && (
+                                      <span className="text-[9px] bg-purple-500/20 text-purple-300 px-1 py-0.5 rounded font-bold uppercase shrink-0">
+                                        You
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                {weekendDays.map((date) => {
+                                  const dayPickMap = picksOnEtDate(player.picks, gameDateById, date);
+                                  const dayKeys = Object.keys(dayPickMap);
+                                  const daySummary = crazyEightsWeekendPointsSummary(dayPickMap, boardPoolType);
+                                  const won = Object.values(dayPickMap).filter((p) => p.result === "correct").length;
+                                  const lost = Object.values(dayPickMap).filter((p) => p.result === "incorrect").length;
+                                  const pending = Object.values(dayPickMap).filter(
+                                    (p) => p.result == null || p.result === "pending",
+                                  ).length;
+                                  const isPast = date < todayEt;
+                                  const isToday = date === todayEt;
+                                  const isCellOpen = isPanelOpen && openCell?.date === date;
+                                  const hasPicks = dayKeys.length > 0;
+
+                                  return (
+                                    <td key={date} className={cn("px-1 py-2 text-center", rowBg)}>
+                                      {hasPicks ? (
+                                        <button
+                                          type="button"
+                                          title={`View ${dayAbbrev(date)} picks`}
+                                          onClick={() => toggleCell(player.userId, date)}
+                                          className={cn(
+                                            "w-[3.25rem] sm:w-14 min-h-[2.75rem] flex flex-col items-center justify-center rounded-md border mx-auto transition-all cursor-pointer px-0.5",
+                                            isCellOpen
+                                              ? "ring-2 ring-primary/50 border-primary/50 bg-primary/10"
+                                              : daySummary.earned > 0
+                                              ? "bg-green-500/10 border-green-500/30 hover:bg-green-500/20"
+                                              : pending > 0
+                                              ? "bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20"
+                                              : "bg-muted/20 border-border/30 hover:bg-muted/30",
+                                          )}
+                                        >
+                                          <span
+                                            className={cn(
+                                              "font-bebas text-sm leading-none tabular-nums",
+                                              daySummary.earned > 0
+                                                ? "text-green-400"
+                                                : pending > 0
+                                                ? "text-amber-400/90"
+                                                : "text-muted-foreground/50",
+                                            )}
+                                          >
+                                            {formatCrazyEightsPointsValue(daySummary.earned, boardPoolType, {
+                                              hasMultiplierOdds: true,
+                                            })}
+                                          </span>
+                                          <WeekendDayRecordMini won={won} lost={lost} pending={pending} />
+                                        </button>
+                                      ) : isPast || isToday ? (
+                                        <div
+                                          className={cn(
+                                            "w-[3.25rem] sm:w-14 h-11 flex items-center justify-center rounded-md border mx-auto",
+                                            isToday
+                                              ? "border-primary/20 bg-primary/5"
+                                              : "border-border/15 bg-transparent",
+                                          )}
+                                        >
+                                          <span
+                                            className={cn(
+                                              "text-xs",
+                                              isToday ? "text-primary/30" : "text-muted-foreground/25",
+                                            )}
+                                          >
+                                            —
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <div className="w-[3.25rem] sm:w-14 h-11 flex items-center justify-center rounded-md border border-border/10 bg-transparent mx-auto">
+                                          <span className="text-[10px] text-muted-foreground/15">·</span>
+                                        </div>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                                <td className={cn("px-3 py-2 text-right tabular-nums", rowBg)}>
+                                  <div
+                                    className={cn(
+                                      "font-bebas text-lg sm:text-xl leading-none",
+                                      player.pointsEarned > 0 ? "text-green-400" : "text-muted-foreground/45",
+                                    )}
+                                  >
+                                    {pointsDisplay.main}
+                                  </div>
+                                  {pointsDisplay.suffix != null && (
+                                    <div className="font-bebas text-[11px] leading-none mt-0.5 text-muted-foreground/45">
+                                      {`of ${pointsDisplay.suffix.replace(/^\//, "")}`}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                              {isPanelOpen && openCell && (
+                                <tr className="border-b border-border/15">
+                                  <td colSpan={weekendDays.length + 2} className="p-0">
+                                    <CrazyEightsDayPanel
+                                      poolId={poolId}
+                                      userId={player.userId}
+                                      date={openCell.date}
+                                      sport="nba"
+                                      poolType={boardPoolType}
+                                    />
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              }
+
               const showTb = !isMultiplierBoard && !!nhlData?.tiebreakerColumnHeader;
               const tbSport = isNba ? "nba" : "nhl";
               const tbActual = isNba
@@ -771,7 +1071,9 @@ export function CrazyEightsLeaderboard({
         )}
         {ranked.length > 0 && (
           <p className="text-[11px] text-muted-foreground/40 text-center">
-            {poolType === "fast_break_multiplier"
+            {isMultiplierBoard && isNba
+              ? "Tap Fri, Sat, or Sun to see picks · Points = confidence × locked decimal odds on correct picks only"
+              : poolType === "fast_break_multiplier"
               ? "Points = confidence × locked decimal odds on correct picks only"
               : "Points earned = confidence points from correct picks only"}
           </p>
