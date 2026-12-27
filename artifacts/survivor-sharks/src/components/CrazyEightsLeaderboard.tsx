@@ -15,7 +15,12 @@ import {
   TiebreakerStandingsColumnHeader,
 } from "@/components/TiebreakerStandingsColumn";
 import type { TiebreakerMatchupGame } from "@/components/TiebreakerGuessDialogUi";
-import { crazyEightsCorrectPickPoints } from "@/lib/crazyEightsScoring";
+import {
+  crazyEightsCorrectPickPoints,
+  formatCrazyEightsPointsValue,
+  isFastBreakMultiplierPoolType,
+  roundFastBreakMultiplierPoints,
+} from "@/lib/crazyEightsScoring";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -41,6 +46,7 @@ interface PlayerRow {
 interface GridResponse {
   date: string;
   dateLabel: string;
+  poolType?: string;
   games: unknown[];
   players: PlayerRow[];
   tiebreakerColumnHeader?: string;
@@ -238,9 +244,9 @@ function formatWeekendPointsLabel(
   allDone: boolean,
   poolType?: string,
 ): string {
-  const isMultiplier = poolType === "fast_break_multiplier";
+  const isMultiplier = isFastBreakMultiplierPoolType(poolType);
   if (isMultiplier) {
-    const fmt = (n: number) => n.toFixed(2);
+    const fmt = (n: number) => formatCrazyEightsPointsValue(n, poolType!, { hasMultiplierOdds: true });
     if (allDone) return `${fmt(pointsEarned)} points`;
     return `${fmt(pointsEarned)} of ${fmt(pointsPossible)} pts`;
   }
@@ -256,16 +262,12 @@ function formatWeekendPointsDisplay(
   allDone: boolean,
   poolType?: string,
 ): { main: string; suffix: string | null } {
-  const isMultiplier = poolType === "fast_break_multiplier";
-  if (isMultiplier) {
-    return {
-      main: pointsEarned.toFixed(2),
-      suffix: allDone ? null : `/${pointsPossible.toFixed(2)}`,
-    };
-  }
+  const isMultiplier = isFastBreakMultiplierPoolType(poolType);
+  const fmt = (n: number) =>
+    formatCrazyEightsPointsValue(n, poolType ?? "crazy_8s", { hasMultiplierOdds: isMultiplier });
   return {
-    main: String(pointsEarned),
-    suffix: allDone ? null : `/${pointsPossible}`,
+    main: fmt(pointsEarned),
+    suffix: allDone ? null : `/${fmt(pointsPossible)}`,
   };
 }
 
@@ -525,6 +527,8 @@ export function CrazyEightsLeaderboard({
   // ── NHL render — unchanged date-based leaderboard ─────────────────────────
 
   if (isWeekend) {
+    const boardPoolType = nhlData?.poolType ?? poolType;
+    const isMultiplierBoard = isFastBreakMultiplierPoolType(boardPoolType);
     const maxDate = sandboxMode ? (nhlData?.date ?? "") : isNba ? getCurrentNbaFri() : getCurrentNhlSat();
     const isAtMax = nhlDate === "" || nhlDate >= maxDate;
     const showWeekNav = !usePeriodSelector;
@@ -536,19 +540,34 @@ export function CrazyEightsLeaderboard({
         const pending = picks.filter((pk) => pk.result == null || pk.result === "pending");
         const lost = picks.filter((pk) => pk.result === "incorrect");
         const pointsEarned = picks.reduce(
-          (s, pk) => s + crazyEightsCorrectPickPoints(poolType, pk),
+          (s, pk) => s + crazyEightsCorrectPickPoints(boardPoolType, pk),
           0,
         );
         const pointsPossible = picks.reduce((s, pk) => {
           const cp = pk.confidencePoints ?? 0;
-          if (poolType === "fast_break_multiplier") {
+          if (isMultiplierBoard) {
             const dec = pk.lockedDecimalOdds;
-            if (dec != null && Number.isFinite(dec) && dec >= 1) return s + cp * dec;
+            if (dec != null && Number.isFinite(dec) && dec >= 1) {
+              return s + roundFastBreakMultiplierPoints(cp * dec);
+            }
             return s + cp;
           }
           return s + cp;
         }, 0);
-        return { ...p, won: won.length, lost: lost.length, pending: pending.length, total: picks.length, pointsEarned, pointsPossible };
+        const totals = isMultiplierBoard
+          ? {
+              pointsEarned: roundFastBreakMultiplierPoints(pointsEarned),
+              pointsPossible: roundFastBreakMultiplierPoints(pointsPossible),
+            }
+          : { pointsEarned, pointsPossible };
+        return {
+          ...p,
+          won: won.length,
+          lost: lost.length,
+          pending: pending.length,
+          total: picks.length,
+          ...totals,
+        };
       })
       .sort((a, b) => b.pointsEarned - a.pointsEarned || b.pointsPossible - a.pointsPossible);
 
@@ -603,7 +622,7 @@ export function CrazyEightsLeaderboard({
         ) : (
           <div className="rounded-xl border border-border/40 overflow-hidden">
             {(() => {
-              const showTb = poolType !== "fast_break_multiplier" && !!nhlData?.tiebreakerColumnHeader;
+              const showTb = !isMultiplierBoard && !!nhlData?.tiebreakerColumnHeader;
               const tbSport = isNba ? "nba" : "nhl";
               const tbActual = isNba
                 ? nhlData?.tiebreakerActualPoints
@@ -645,13 +664,13 @@ export function CrazyEightsLeaderboard({
                         player.pointsEarned,
                         player.pointsPossible,
                         allDone,
-                        poolType,
+                        boardPoolType,
                       );
                       const pointsDisplay = formatWeekendPointsDisplay(
                         player.pointsEarned,
                         player.pointsPossible,
                         allDone,
-                        poolType,
+                        boardPoolType,
                       );
                       return (
                         <div

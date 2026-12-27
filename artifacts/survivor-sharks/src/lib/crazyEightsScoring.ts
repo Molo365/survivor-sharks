@@ -1,4 +1,13 @@
 /** Mirrors api-server crazy-eights-scoring for UI totals. */
+
+export const FAST_BREAK_MULTIPLIER_PTS_DECIMALS = 2;
+
+export function roundFastBreakMultiplierPoints(n: number): number {
+  if (!Number.isFinite(n)) return 0;
+  const factor = 10 ** FAST_BREAK_MULTIPLIER_PTS_DECIMALS;
+  return Math.round(n * factor) / factor;
+}
+
 export function crazyEightsCorrectPickPoints(
   poolType: string,
   pick: {
@@ -13,7 +22,7 @@ export function crazyEightsCorrectPickPoints(
   if (poolType === "fast_break_multiplier") {
     const dec = pick.lockedDecimalOdds;
     if (dec == null || !Number.isFinite(dec) || dec < 1) return 0;
-    return cp * dec;
+    return roundFastBreakMultiplierPoints(cp * dec);
   }
   return cp;
 }
@@ -38,7 +47,7 @@ export function crazyEightsLivePickPoints(
   if (poolType === "fast_break_multiplier") {
     const dec = pick.lockedDecimalOdds;
     if (dec == null || !Number.isFinite(dec) || dec < 1) return 0;
-    return cp * dec;
+    return roundFastBreakMultiplierPoints(cp * dec);
   }
   return cp;
 }
@@ -47,8 +56,6 @@ export function formatDecimalOdds(dec: number): string {
   if (!Number.isFinite(dec)) return "—";
   return dec.toFixed(2);
 }
-
-const FAST_BREAK_MULTIPLIER_PTS_DECIMALS = 2;
 
 /** Display earned / live multiplier points (confidence × locked decimal odds). */
 export function formatCrazyEightsPointsValue(
@@ -101,6 +108,14 @@ export function crazyEightsWeekendPointsSummary(
       ceiling += cp;
       if (pick.result === "correct") earned += cp;
     }
+  }
+
+  if (isMultiplier) {
+    return {
+      earned: roundFastBreakMultiplierPoints(earned),
+      ceiling: roundFastBreakMultiplierPoints(ceiling),
+      allSettled,
+    };
   }
 
   return { earned, ceiling, allSettled };

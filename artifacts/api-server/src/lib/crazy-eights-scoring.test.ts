@@ -23,4 +23,12 @@ test("crazyEightsCorrectPickPoints", () => {
     }),
     0,
   );
+  assert.equal(
+    crazyEightsCorrectPickPoints("fast_break_multiplier", {
+      confidencePoints: 7,
+      lockedDecimalOdds: 1.08,
+      result: "correct",
+    }),
+    7.56,
+  );
 });
