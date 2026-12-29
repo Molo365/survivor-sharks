@@ -881,9 +881,16 @@ function GameCard({
         {teamSide(game.homeTeam, "home")}
       </div>
 
-      {isSelected && (
+      {isSelected && (() => {
+        const pickedHome = pickedTeam === game.homeTeam.id;
+        return (
         <div className="px-3 pb-3 md:px-5 md:pb-4 border-t border-purple-500/20 pt-2.5">
-          <p className="text-[10px] md:text-xs text-muted-foreground mb-1.5 font-semibold uppercase tracking-wider">
+          <p
+            className={cn(
+              "text-[10px] md:text-xs text-muted-foreground mb-1.5 font-semibold uppercase tracking-wider",
+              pickedHome && "md:text-right",
+            )}
+          >
             Confidence points
             {showMoneylines && pickedTeam && confidence != null && (() => {
               const dec = pickedTeam === game.homeTeam.id ? game.homeDecimalOdds : game.awayDecimalOdds;
@@ -897,7 +904,7 @@ function GameCard({
               );
             })()}
           </p>
-          <div className="flex flex-wrap gap-1">
+          <div className={cn("flex flex-wrap gap-1", pickedHome && "md:justify-end")}>
             {Array.from({ length: maxPicks }, (_, i) => i + 1).map((pts) => {
               const taken = usedPoints.has(pts) && confidence !== pts;
               return (
@@ -921,7 +928,8 @@ function GameCard({
             })}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
