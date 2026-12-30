@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   getGetNflBracketLeaderboardQueryKey,
   getGetNflBracketGridQueryKey,
@@ -37,6 +37,13 @@ import {
   NFL_BRACKET_ROUND_LABELS,
   NFL_BRACKET_ROUND_ORDER,
 } from "@/lib/nflBracketGuidance";
+import {
+  nflBracketGamesForConference,
+  nflBracketOneSeedTeam,
+  sortNflBracketDivisionalGames,
+  sortNflBracketWildCardGames,
+  nflBracketWildCardPickedInConference,
+} from "@/lib/nflBracketLayout";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -107,7 +114,12 @@ function GameCard({
             {waitingMessage}
           </div>
         )}
-        <div className="grid grid-cols-1 gap-1.5">
+        <div
+          className={cn(
+            "gap-1.5",
+            choiceTeams.length === 2 ? "grid grid-cols-1 sm:grid-cols-2" : "grid grid-cols-1",
+          )}
+        >
           {choiceTeams.map((team) => {
             const selected = pick === team;
             const visualState = selected
@@ -125,7 +137,8 @@ function GameCard({
                 data-testid={`button-nfl-winner-${game.gameId}-${team}`}
                 onClick={() => onPick(team)}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left font-bebas tracking-wide transition-colors",
+                  "flex items-center gap-2.5 rounded-lg border px-3 py-2 font-bebas tracking-wide transition-colors",
+                  choiceTeams.length === 2 ? "flex-col sm:flex-col text-center justify-center min-h-[4.5rem]" : "text-left",
                   selected && visualState === "alive" && "border-primary bg-primary/15 ring-1 ring-primary/40",
                   !selected && "border-border/50 bg-card hover:border-primary/50",
                   visualState === "eliminated" && "border-border/30 bg-muted/20 text-muted-foreground/45 grayscale",
@@ -143,6 +156,54 @@ function GameCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function ConferenceColumn({
+  label,
+  children,
+}: {
+  label: "AFC" | "NFC";
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-3">
+      <h3 className="font-bebas text-xl tracking-widest text-primary border-b border-primary/20 pb-1.5">{label}</h3>
+      <div className="space-y-3">{children}</div>
+    </div>
+  );
+}
+
+function OneSeedByeStrip({
+  conference,
+  teamName,
+  teamLogo,
+  wildCardPicked,
+  wildCardTotal,
+}: {
+  conference: "AFC" | "NFC";
+  teamName: string | null;
+  teamLogo: string | null;
+  wildCardPicked: number;
+  wildCardTotal: number;
+}) {
+  if (!teamName) return null;
+  const wildCardReady = wildCardPicked >= wildCardTotal;
+  return (
+    <div className="rounded-lg border border-dashed border-border/50 bg-muted/10 px-3 py-2.5 flex items-center gap-3">
+      {teamLogo && (
+        <img src={teamLogo} alt="" className="h-9 w-9 shrink-0 object-contain" />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground">{conference} #1 seed</p>
+        <p className="font-bebas text-base leading-tight truncate">{teamName}</p>
+        <p className="text-[10px] text-muted-foreground leading-snug mt-0.5">
+          {wildCardReady
+            ? "Divisional: plays your lowest remaining Wild Card winner."
+            : `Waiting — pick all ${conference} Wild Card games (${wildCardPicked}/${wildCardTotal}).`}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -334,6 +395,28 @@ export function NflPostseasonBracketView({
   const editable = isActive && !data.isLocked;
   const saving = submit.isPending;
 
+  const renderBracketGame = (game: NflBracketStateRoundsItem) => {
+    const ui = guidanceByGameId[game.gameId];
+    return (
+      <GameCard
+        key={game.gameId}
+        game={game}
+        pick={picks[game.gameId]}
+        eligibleTeams={eligibleTeamsBySlot[game.gameId] ?? []}
+        eliminatedTeams={eliminatedTeams}
+        teamLogos={data.teamLogos}
+        editable={editable}
+        onPick={(winner) => setPicks((prev) => ({ ...prev, [game.gameId]: winner }))}
+        displayTitle={ui?.title ?? game.gameId}
+        matchupLine={ui?.matchupLine ?? null}
+        waitingMessage={ui?.waitingMessage ?? null}
+        isNextPick={game.gameId === nextUnpickedGameId}
+      />
+    );
+  };
+
+  const conferences = ["AFC", "NFC"] as const;
+
   return (
     <Tabs defaultValue="picks">
       <TabsList className="bg-transparent border-0 grid grid-cols-2 gap-1 h-auto p-1.5 w-full md:flex md:flex-wrap md:gap-1">
@@ -443,39 +526,84 @@ export function NflPostseasonBracketView({
         )}
         {ROUND_ORDER.map((round) => {
           const roundGames = rounds.filter((g) => g.round === round);
-          return roundGames.length ? (
+          if (!roundGames.length) return null;
+
+          const roundHeader = (
+            <div className="flex flex-wrap items-baseline gap-2 mb-4">
+              <h2 className="font-bebas text-2xl tracking-wider">{ROUND_LABELS[round]}</h2>
+              {roundProgress[round] && (
+                <span className="text-sm text-muted-foreground font-medium">
+                  {roundProgress[round].picked}/{roundProgress[round].total} picked
+                </span>
+              )}
+            </div>
+          );
+
+          if (round === "wild_card") {
+            return (
+              <section key={round}>
+                {roundHeader}
+                <div className="grid md:grid-cols-2 gap-6 lg:gap-10">
+                  {conferences.map((conf) => (
+                    <ConferenceColumn key={conf} label={conf}>
+                      {sortNflBracketWildCardGames(nflBracketGamesForConference(roundGames, conf)).map(
+                        renderBracketGame,
+                      )}
+                    </ConferenceColumn>
+                  ))}
+                </div>
+              </section>
+            );
+          }
+
+          if (round === "divisional") {
+            return (
+              <section key={round}>
+                {roundHeader}
+                <div className="grid md:grid-cols-2 gap-6 lg:gap-10">
+                  {conferences.map((conf) => {
+                    const oneSeed = nflBracketOneSeedTeam(fieldNames, conf);
+                    return (
+                      <ConferenceColumn key={conf} label={conf}>
+                        <OneSeedByeStrip
+                          conference={conf}
+                          teamName={oneSeed}
+                          teamLogo={oneSeed ? data.teamLogos[oneSeed] ?? null : null}
+                          wildCardPicked={nflBracketWildCardPickedInConference(conf, picks)}
+                          wildCardTotal={3}
+                        />
+                        {sortNflBracketDivisionalGames(nflBracketGamesForConference(roundGames, conf)).map(
+                          renderBracketGame,
+                        )}
+                      </ConferenceColumn>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          }
+
+          if (round === "conference_championship") {
+            return (
+              <section key={round}>
+                {roundHeader}
+                <div className="grid md:grid-cols-2 gap-6 lg:gap-10">
+                  {conferences.map((conf) => (
+                    <ConferenceColumn key={conf} label={conf}>
+                      {nflBracketGamesForConference(roundGames, conf).map(renderBracketGame)}
+                    </ConferenceColumn>
+                  ))}
+                </div>
+              </section>
+            );
+          }
+
+          return (
             <section key={round}>
-              <div className="flex flex-wrap items-baseline gap-2 mb-3">
-                <h2 className="font-bebas text-2xl tracking-wider">{ROUND_LABELS[round]}</h2>
-                {roundProgress[round] && (
-                  <span className="text-sm text-muted-foreground font-medium">
-                    {roundProgress[round].picked}/{roundProgress[round].total} picked
-                  </span>
-                )}
-              </div>
-              <div className="grid lg:grid-cols-2 gap-4">
-                {roundGames.map((game) => {
-                  const ui = guidanceByGameId[game.gameId];
-                  return (
-                  <GameCard
-                    key={game.gameId}
-                    game={game}
-                    pick={picks[game.gameId]}
-                    eligibleTeams={eligibleTeamsBySlot[game.gameId] ?? []}
-                    eliminatedTeams={eliminatedTeams}
-                    teamLogos={data.teamLogos}
-                    editable={editable}
-                    onPick={(winner) => setPicks((prev) => ({ ...prev, [game.gameId]: winner }))}
-                    displayTitle={ui?.title ?? game.gameId}
-                    matchupLine={ui?.matchupLine ?? null}
-                    waitingMessage={ui?.waitingMessage ?? null}
-                    isNextPick={game.gameId === nextUnpickedGameId}
-                  />
-                  );
-                })}
-              </div>
+              {roundHeader}
+              <div className="max-w-md mx-auto">{roundGames.map(renderBracketGame)}</div>
             </section>
-          ) : null;
+          );
         })}
       </TabsContent>
 
