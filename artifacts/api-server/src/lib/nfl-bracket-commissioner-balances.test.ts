@@ -5,6 +5,8 @@ import {
   nflBracketSeasonPrizePeriodKey,
 } from "./nfl-bracket-commissioner-balances";
 
+// nfl-bracket wrappers delegate to one-shot-pool-commissioner-balances
+
 describe("NFL bracket commissioner balance helpers", () => {
   it("uses stable bracket prize period keys per winner", () => {
     assert.equal(nflBracketSeasonPrizePeriodKey(12), "nfl-bracket-prize-u12");

@@ -49,6 +49,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { BroadcastEmailDialog } from "@/components/BroadcastEmailDialog";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
+import { useGetPool, getGetPoolQueryKey } from "@workspace/api-client-react";
 
 interface Props {
   poolId: number;
@@ -650,6 +652,9 @@ function CommissionerTab({ poolId, inviteCode, sandboxMode: initSandboxMode = fa
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
+  });
   const [localSandboxMode, setLocalSandboxMode] = useState(initSandboxMode);
   const [togglingMode, setTogglingMode] = useState(false);
   const [simulating, setSimulating] = useState(false);
@@ -728,6 +733,9 @@ function CommissionerTab({ poolId, inviteCode, sandboxMode: initSandboxMode = fa
   return (
     <div className="pt-4 max-w-xl space-y-6">
       <PoolSetupSummary poolId={poolId} />
+      {poolDetail?.entryFee != null && poolDetail.entryFee > 0 && (
+        <CommissionerPoolBalances poolId={poolId} ledgerApi="ndp" />
+      )}
       <BroadcastEmailDialog poolId={poolId} sport="nfl" poolType="nfl_division_predictor" />
 
       {isSuperAdmin && (

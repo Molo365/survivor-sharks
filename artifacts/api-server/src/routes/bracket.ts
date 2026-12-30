@@ -16,6 +16,7 @@ import {
   insertPickConfirmation,
   makePickConfirmation,
 } from "../lib/pick-confirmation";
+import { mountOneShotCommissionerBalances } from "../lib/mount-one-shot-commissioner-balances";
 
 const router = Router({ mergeParams: true });
 
@@ -780,5 +781,7 @@ router.get("/current-round/all-picks", requireAuth, async (req, res) => {
     members: membersPayload,
   });
 });
+
+mountOneShotCommissionerBalances(router, "wc_bracket");
 
 export default router;

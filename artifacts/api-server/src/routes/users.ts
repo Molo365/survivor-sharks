@@ -18,9 +18,9 @@ import {
 } from "../lib/nfl-confidence-commissioner-balances";
 import { getSurvivorSeasonPlayerWeeklyLedger } from "../lib/survivor-season-commissioner-balances";
 import {
-  getNflBracketPlayerLedger,
-  isNflBracketCommissionerBalancesPool,
-} from "../lib/nfl-bracket-commissioner-balances";
+  getOneShotPlayerLedger,
+  isPaidOneShotCommissionerBalancesPool,
+} from "../lib/one-shot-pool-commissioner-balances";
 import {
   getNbaAtsPlayerWeeklyLedger,
   isNbaAtsCommissionerBalancesPool,
@@ -262,8 +262,8 @@ router.get("/me/balance", requireAuth, async (req, res) => {
           );
         } else if (fullPool && isNbaAtsCommissionerBalancesPool(fullPool)) {
           nbaAtsLedger = await getNbaAtsPlayerWeeklyLedger(fullPool, row.poolId, userId);
-        } else if (fullPool && isNflBracketCommissionerBalancesPool(fullPool)) {
-          survivorSeasonLedger = await getNflBracketPlayerLedger(fullPool, row.poolId, userId);
+        } else if (fullPool && isPaidOneShotCommissionerBalancesPool(fullPool)) {
+          survivorSeasonLedger = await getOneShotPlayerLedger(fullPool, row.poolId, userId);
         } else if (fullPool) {
           survivorSeasonLedger = await getSurvivorSeasonPlayerWeeklyLedger(fullPool, row.poolId, userId);
         }

@@ -10,6 +10,8 @@ import {
   useSimulateMlbBracketFull,
   useSimulateMlbBracketNextRound,
   useSubmitMlbBracketPicks,
+  useGetPool,
+  getGetPoolQueryKey,
 } from "@workspace/api-client-react";
 import type { MlbBracketPickInput, MlbBracketPickInputSeriesId, MlbBracketStateRoundsItem } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -22,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { InviteCodeCard } from "@/components/InviteCodeCard";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
 import { MlbBracketResultsBreakdown } from "@/components/MlbBracketResultsBreakdown";
 import type { MlbBracketLiveGame, MlbBracketResultBreakdownItem } from "@/components/MlbBracketResultsBreakdown";
 import { MlbBracketPickGrid } from "@/components/MlbBracketPickGrid";
@@ -167,6 +170,9 @@ function SeriesCard({ series, pick, eligibleTeams, eliminatedTeams, teamLogos, e
 export function MlbPostseasonBracketView({ poolId, isCommissioner, inviteCode, sandboxMode, isActive, poolName }: { poolId: number; isCommissioner: boolean; inviteCode?: string | null; sandboxMode: boolean; isActive: boolean; poolName?: string }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
+  });
   const { data, isLoading, error } = useGetMlbBracket(poolId, { query: { queryKey: getGetMlbBracketQueryKey(poolId), staleTime: 0 } });
   const { data: rawLeaderboard, isLoading: leaderboardLoading } = useGetMlbBracketLeaderboard(poolId, { query: { queryKey: getGetMlbBracketLeaderboardQueryKey(poolId) } });
   const [picks, setPicks] = useState<Record<string, Pick>>({});
@@ -287,7 +293,7 @@ export function MlbPostseasonBracketView({ poolId, isCommissioner, inviteCode, s
     <TabsContent value="results" className="mt-6"><MlbBracketResultsBreakdown rows={myResultRows} /></TabsContent>
     <TabsContent value="grid" className="mt-6"><MlbBracketPickGrid poolId={poolId} poolName={poolName} onSelectMember={gridMember => setMember({ userId: gridMember.userId, username: gridMember.username, displayName: gridMember.displayName ?? undefined })} /></TabsContent>
     <TabsContent value="leaderboard" className="mt-6 space-y-2">{leaderboardLoading ? <Skeleton className="h-44" /> : leaderboard.length === 0 ? <Card><CardContent className="p-10 text-center text-muted-foreground">No brackets submitted yet.</CardContent></Card> : leaderboard.map((entry, index) => <button type="button" key={entry.userId} data-testid={`button-mlb-member-${entry.userId}`} onClick={() => setMember(entry)} className="w-full flex items-center gap-3 rounded-xl border border-border/50 bg-card p-4 text-left hover:border-primary/40"><span className="font-bebas text-xl text-primary w-8">#{entry.rank ?? index + 1}</span><span className="flex-1 font-semibold">{entry.displayName ?? entry.username ?? "Member"}</span><span className="text-right"><b className="text-accent">{entry.points ?? 0}</b><span className="text-xs text-muted-foreground"> pts</span></span></button>)}</TabsContent>
-    {isCommissioner && <TabsContent value="commissioner" className="mt-6"><div className="space-y-6"><PoolSetupSummary poolId={poolId} /><InviteCodeCard inviteCode={inviteCode} />{sandboxMode && <Card><CardContent className="p-5"><h3 className="font-bebas text-xl tracking-wide mb-1">Sandbox controls</h3><p className="text-sm text-muted-foreground mb-4">Advance the next full round or grade the entire postseason.</p><div className="flex flex-wrap gap-3"><Button data-testid="button-simulate-mlb-next" variant="outline" disabled={simulateNext.isPending || simulateFull.isPending} onClick={() => simulateNext.mutate({ poolId })}>Simulate next round</Button><Button data-testid="button-simulate-mlb-full" disabled={simulateNext.isPending || simulateFull.isPending} onClick={() => simulateFull.mutate({ poolId })}>Simulate full bracket</Button></div></CardContent></Card>}</div></TabsContent>}
+    {isCommissioner && <TabsContent value="commissioner" className="mt-6"><div className="space-y-6"><PoolSetupSummary poolId={poolId} />{poolDetail?.entryFee != null && poolDetail.entryFee > 0 && <CommissionerPoolBalances poolId={poolId} ledgerApi="mlb-bracket" />}<InviteCodeCard inviteCode={inviteCode} />{sandboxMode && <Card><CardContent className="p-5"><h3 className="font-bebas text-xl tracking-wide mb-1">Sandbox controls</h3><p className="text-sm text-muted-foreground mb-4">Advance the next full round or grade the entire postseason.</p><div className="flex flex-wrap gap-3"><Button data-testid="button-simulate-mlb-next" variant="outline" disabled={simulateNext.isPending || simulateFull.isPending} onClick={() => simulateNext.mutate({ poolId })}>Simulate next round</Button><Button data-testid="button-simulate-mlb-full" disabled={simulateNext.isPending || simulateFull.isPending} onClick={() => simulateFull.mutate({ poolId })}>Simulate full bracket</Button></div></CardContent></Card>}</div></TabsContent>}
     {member && <Dialog open onOpenChange={open => !open && setMember(null)}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{member.displayName ?? member.username}'s bracket results</DialogTitle></DialogHeader>{memberPicks.isLoading ? <Skeleton className="h-40" /> : <div className="max-h-[70vh] overflow-auto pr-1"><MlbBracketResultsBreakdown rows={memberRows} /></div>}</DialogContent></Dialog>}
   </Tabs>;
 }

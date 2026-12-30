@@ -102,12 +102,24 @@ function clearLegacyDevicePaidState(poolId: number) {
   localStorage.removeItem(`commissioner-weekly-period-paid-${poolId}`);
 }
 
-type SeasonLedgerApi = "pickem-season" | "survivor-season" | "nfl-confidence" | "nfl-bracket";
+type SeasonLedgerApi =
+  | "pickem-season"
+  | "survivor-season"
+  | "nfl-confidence"
+  | "nfl-bracket"
+  | "mlb-bracket"
+  | "bracket"
+  | "ndp"
+  | "nhl-ndp";
 
 function seasonPrizePeriodKey(userId: number, ledgerApi: SeasonLedgerApi): string {
   if (ledgerApi === "survivor-season") return `survivor-season-prize-u${userId}`;
   if (ledgerApi === "nfl-confidence") return `nfl-confidence-season-prize-u${userId}`;
   if (ledgerApi === "nfl-bracket") return `nfl-bracket-prize-u${userId}`;
+  if (ledgerApi === "mlb-bracket") return `mlb-bracket-prize-u${userId}`;
+  if (ledgerApi === "bracket") return `wc-bracket-prize-u${userId}`;
+  if (ledgerApi === "ndp") return `ndp-prize-u${userId}`;
+  if (ledgerApi === "nhl-ndp") return `nhl-ndp-prize-u${userId}`;
   return `pickem-season-prize-u${userId}`;
 }
 
@@ -216,7 +228,13 @@ export function CommissionerPoolBalances({
     `Net ${fmt(summary.netToCommissioner)}`,
   ].join(" · ");
 
-  const isSurvivorLedger = ledgerApi === "survivor-season" || ledgerApi === "nfl-bracket";
+  const isOneShotLedger =
+    ledgerApi === "nfl-bracket"
+    || ledgerApi === "mlb-bracket"
+    || ledgerApi === "bracket"
+    || ledgerApi === "ndp"
+    || ledgerApi === "nhl-ndp";
+  const isSurvivorLedger = ledgerApi === "survivor-season" || isOneShotLedger;
 
   return (
     <CommissionerAccountingCollapsible
@@ -224,10 +242,10 @@ export function CommissionerPoolBalances({
       playerCount={players.length}
       collapsedSummary={collapsedSummary}
       description={
-        ledgerApi === "nfl-bracket" ? (
+        isOneShotLedger ? (
           <>
-            Who owes bracket entry, who you owe after the pool closes and prizes are assigned. Entry
-            and prize payouts are saved for this pool.
+            Who owes entry, who you owe after the pool closes and prizes are assigned. Entry and
+            prize payouts are saved for this pool.
           </>
         ) : isSurvivorLedger ? (
           <>

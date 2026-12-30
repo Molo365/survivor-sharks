@@ -55,6 +55,8 @@ import { useGetNhlNdpResults, useSubmitNhlNdpResults, getGetNhlNdpResultsQueryKe
 
 import { BroadcastEmailDialog } from "@/components/BroadcastEmailDialog";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
+import { useGetPool, getGetPoolQueryKey } from "@workspace/api-client-react";
 
 interface Props {
   poolId: number;
@@ -643,6 +645,9 @@ function CommissionerTab({ poolId, inviteCode, isSuperAdmin = false }: {
 }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
+  });
 
   const { data: divisions } = useGetNhlNdpDivisions(poolId, {
     query: { queryKey: getGetNhlNdpDivisionsQueryKey(poolId) },
@@ -782,6 +787,9 @@ function CommissionerTab({ poolId, inviteCode, isSuperAdmin = false }: {
   return (
     <div className="pt-4 max-w-2xl space-y-6">
       <PoolSetupSummary poolId={poolId} />
+      {poolDetail?.entryFee != null && poolDetail.entryFee > 0 && (
+        <CommissionerPoolBalances poolId={poolId} ledgerApi="nhl-ndp" />
+      )}
       <BroadcastEmailDialog poolId={poolId} sport="nhl" poolType="nhl_division_predictor" />
 
       {isSuperAdmin && (
