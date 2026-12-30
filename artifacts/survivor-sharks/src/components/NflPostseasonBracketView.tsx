@@ -7,6 +7,8 @@ import {
   useGetNflBracket,
   useGetNflBracketLeaderboard,
   useGetNflBracketMemberPicks,
+  useGetPoolPickStatus,
+  getGetPoolPickStatusQueryKey,
   useSimulateNflBracketFull,
   useSimulateNflBracketNextRound,
   useSubmitNflBracketPicks,
@@ -45,6 +47,7 @@ import {
   nflBracketWildCardPickedInConference,
 } from "@/lib/nflBracketLayout";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { PickStatusIndicator } from "@/components/PickStatusIndicator";
 import { useAuth } from "@/contexts/AuthContext";
 import { POOL_TABS_LIST_CLASS, POOL_TAB_TRIGGER_BASE } from "@/lib/poolTabStyles";
 
@@ -269,6 +272,13 @@ export function NflPostseasonBracketView({
   const { data: rawLeaderboard, isLoading: leaderboardLoading } = useGetNflBracketLeaderboard(poolId, {
     query: { queryKey: getGetNflBracketLeaderboardQueryKey(poolId) },
   });
+  const { data: pickStatuses } = useGetPoolPickStatus(poolId, {
+    query: { queryKey: getGetPoolPickStatusQueryKey(poolId), staleTime: 30_000 },
+  });
+  const pickStatusByUserId = useMemo(
+    () => new Map((pickStatuses ?? []).map((s) => [s.userId, s.pickStatus])),
+    [pickStatuses],
+  );
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [member, setMember] = useState<Leader | null>(null);
   const [guideDismissed, setGuideDismissed] = useState(false);
@@ -715,7 +725,10 @@ export function NflPostseasonBracketView({
               className="w-full flex items-center gap-3 rounded-xl border border-border/50 bg-card p-4 text-left hover:border-primary/40"
             >
               <span className="font-bebas text-xl text-primary w-8">#{entry.rank ?? index + 1}</span>
-              <span className="flex-1 font-semibold">{entry.displayName ?? entry.username}</span>
+              <span className="flex-1 font-semibold inline-flex items-center gap-2 min-w-0">
+                <PickStatusIndicator status={pickStatusByUserId.get(entry.userId)} />
+                <span className="truncate">{entry.displayName ?? entry.username}</span>
+              </span>
               <span className="text-accent font-bebas text-xl">{entry.points ?? 0}</span>
             </button>
           ))

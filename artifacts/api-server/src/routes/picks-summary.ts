@@ -612,7 +612,13 @@ router.get("/summary", requireAuth, async (req, res) => {
         const complete = picked >= 13;
         return {
           ...base,
-          pickStatus: (complete ? "submitted" : locked ? "closed" : "pending") as PickStatus,
+          pickStatus: (complete
+            ? "submitted"
+            : locked
+              ? "closed"
+              : picked > 0
+                ? "incomplete"
+                : "pending") as PickStatus,
           summary: complete
             ? `${picked}/13 games picked`
             : locked

@@ -6904,8 +6904,12 @@ components:
         possiblePoints: { type: integer }
     NflBracketGrid:
       type: object
-      required: [games, members]
+      required: [games, members, teamLogos]
       properties:
+        teamLogos:
+          type: object
+          additionalProperties:
+            type: [string, "null"]
         games:
           type: array
           items:
