@@ -14,7 +14,7 @@ const WC_BY_CONF: Record<NflConference, string[]> = {
   NFC: ["NFC_WC_27", "NFC_WC_36", "NFC_WC_45"],
 };
 
-type Slot = {
+export type NflBracketSlot = {
   gameSlot: string;
   round: string;
   fixedTeam1: string | null;
@@ -22,6 +22,8 @@ type Slot = {
   feederSlot1: string | null;
   feederSlot2: string | null;
 };
+
+type Slot = NflBracketSlot;
 
 function conferenceFromGameSlot(gameSlot: string): NflConference | null {
   if (gameSlot.startsWith("AFC_")) return "AFC";
@@ -52,7 +54,11 @@ function wildCardWinners(conference: NflConference, winners: Map<string, string>
     .filter((row): row is WcWinner => row !== null);
 }
 
-function resolveNflBracketSlotTeams(slot: Slot, winners: Map<string, string>, field: NflField): [string | null, string | null] {
+export function resolveNflBracketSlotTeams(
+  slot: NflBracketSlot,
+  winners: Map<string, string>,
+  field: NflField,
+): [string | null, string | null] {
   const seeds = seedByTeam(field);
   if (slot.feederSlot1 && slot.feederSlot2 && !slot.fixedTeam1 && !slot.fixedTeam2) {
     const team1 = winners.get(slot.feederSlot1) ?? null;
