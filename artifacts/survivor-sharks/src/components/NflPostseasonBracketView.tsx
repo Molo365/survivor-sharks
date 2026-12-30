@@ -355,6 +355,20 @@ export function NflPostseasonBracketView({
     });
   }, []);
 
+  const handleSubmitBracket = useCallback(() => {
+    const payload = rounds
+      .map((game) => {
+        const predictedWinner = picks[game.gameId]?.trim();
+        if (!predictedWinner) return null;
+        return {
+          gameId: game.gameId as NflBracketPickInputGameId,
+          predictedWinner,
+        } satisfies NflBracketPickInput;
+      })
+      .filter((pick): pick is NflBracketPickInput => pick !== null);
+    submit.mutate({ poolId, data: { picks: payload } });
+  }, [rounds, picks, poolId, submit]);
+
   useEffect(() => {
     if (guideInitRef.current || !poolId) return;
     guideInitRef.current = true;
@@ -475,7 +489,7 @@ export function NflPostseasonBracketView({
         )}
       </TabsList>
 
-      <TabsContent value="picks" className="mt-3 md:mt-6 space-y-4 md:space-y-6">
+      <TabsContent value="picks" className="mt-3 md:mt-6 space-y-4 md:space-y-6 pb-8">
         {!guideDismissed && (
           <Card className="border-primary/30 bg-primary/5">
             <CardContent className="p-3 sm:p-5 relative">
@@ -501,7 +515,7 @@ export function NflPostseasonBracketView({
           </Card>
         )}
 
-        <div className="flex flex-col sm:flex-row justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4">
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4 space-y-3">
           <div className="space-y-2 sm:space-y-3 min-w-0">
             <p className="font-bebas text-lg sm:text-xl tracking-wide">Complete your full bracket</p>
             <p className="text-xs sm:text-sm text-muted-foreground">
@@ -539,41 +553,18 @@ export function NflPostseasonBracketView({
               Points by round: 1 (Wild Card) → 2 (Divisional) → 3 (Conference) → 4 (Super Bowl). Max 24 points on winners.
             </p>
           </div>
-          <div className="flex flex-row sm:flex-col gap-2 shrink-0 sm:items-end">
-            {editable && nextUnpickedGameId && pickedCount < rounds.length && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="flex-1 sm:flex-none border-primary/40"
-                onClick={() => scrollToGame(nextUnpickedGameId)}
-              >
-                Next pick
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            )}
-          <Button
-            className="flex-1 sm:flex-none"
-            data-testid="button-submit-nfl-bracket"
-            disabled={!editable || pickedCount !== rounds.length || saving}
-            onClick={() => {
-              const payload = rounds
-                .map((game) => {
-                  const predictedWinner = picks[game.gameId]?.trim();
-                  if (!predictedWinner) return null;
-                  return {
-                    gameId: game.gameId as NflBracketPickInputGameId,
-                    predictedWinner,
-                  } satisfies NflBracketPickInput;
-                })
-                .filter((pick): pick is NflBracketPickInput => pick !== null);
-              submit.mutate({ poolId, data: { picks: payload } });
-            }}
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-            Submit bracket
-          </Button>
-          </div>
+          {editable && nextUnpickedGameId && pickedCount < rounds.length && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto border-primary/40"
+              onClick={() => scrollToGame(nextUnpickedGameId)}
+            >
+              Next pick
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          )}
         </div>
         {data.isLocked && (
           <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
@@ -661,6 +652,30 @@ export function NflPostseasonBracketView({
             </section>
           );
         })}
+
+        {editable && (
+          <div className="rounded-xl border border-primary/40 bg-primary/10 p-4 sm:p-5 space-y-3">
+            <div>
+              <p className="font-bebas text-xl sm:text-2xl tracking-wide text-center sm:text-left">
+                {pickedCount === rounds.length ? "Ready to submit your bracket" : "Submit when all games are picked"}
+              </p>
+              <p className="text-sm text-muted-foreground text-center sm:text-left mt-1">
+                {pickedCount}/{rounds.length} games selected
+                {pickedCount === rounds.length ? " — one tap saves all 13 winners." : "."}
+              </p>
+            </div>
+            <Button
+              size="lg"
+              className="w-full min-h-12 font-bebas text-lg tracking-wider"
+              data-testid="button-submit-nfl-bracket"
+              disabled={pickedCount !== rounds.length || saving}
+              onClick={handleSubmitBracket}
+            >
+              {saving ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Save className="w-5 h-5 mr-2" />}
+              Submit bracket
+            </Button>
+          </div>
+        )}
       </TabsContent>
 
       <TabsContent value="grid" className="mt-3 md:mt-6">
