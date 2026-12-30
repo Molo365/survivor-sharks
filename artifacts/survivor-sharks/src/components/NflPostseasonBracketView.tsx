@@ -13,7 +13,7 @@ import {
 } from "@workspace/api-client-react";
 import type { NflBracketPickInput, NflBracketPickInputGameId, NflBracketStateRoundsItem } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, Check, ChevronRight, LayoutGrid, Loader2, Save, ShieldAlert, Trophy, X } from "lucide-react";
+import { Check, ChevronRight, Loader2, Save, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -46,9 +46,17 @@ import {
 } from "@/lib/nflBracketLayout";
 import { PoolSetupSummary } from "@/components/PoolSetupSummary";
 import { useAuth } from "@/contexts/AuthContext";
+import { POOL_TABS_LIST_CLASS, POOL_TAB_TRIGGER_BASE } from "@/lib/poolTabStyles";
 
 const ROUND_LABELS = NFL_BRACKET_ROUND_LABELS;
 const ROUND_ORDER = NFL_BRACKET_ROUND_ORDER;
+
+const ROUND_CHIP_SHORT: Record<string, string> = {
+  wild_card: "WC",
+  divisional: "Div",
+  conference_championship: "CC",
+  super_bowl: "SB",
+};
 
 type Leader = { userId: number; username?: string; displayName?: string; rank?: number; points?: number };
 
@@ -95,9 +103,14 @@ function GameCard({
       <CardContent className="p-4 space-y-3">
         <div className="flex justify-between gap-2 items-start">
           <div className="min-w-0 flex-1">
-            <p className="font-bebas text-lg tracking-wide leading-tight text-foreground">{displayTitle}</p>
+            <p className="font-bebas text-base sm:text-lg tracking-wide leading-tight text-foreground">{displayTitle}</p>
             {(matchupLine ?? (game.team1 && game.team2)) && (
-              <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+              <p
+                className={cn(
+                  "text-[11px] text-muted-foreground mt-0.5 leading-snug",
+                  game.round === "wild_card" && "hidden sm:block",
+                )}
+              >
                 {matchupLine ?? `${game.team1} vs ${game.team2}`}
               </p>
             )}
@@ -107,7 +120,7 @@ function GameCard({
           </span>
         </div>
         {isNextPick && editable && (
-          <p className="text-[10px] font-bold uppercase tracking-widest text-primary">Next pick</p>
+          <p className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-primary">Next pick</p>
         )}
         {waitingMessage && (
           <div className="rounded-md border border-dashed border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100/90 leading-snug">
@@ -418,20 +431,54 @@ export function NflPostseasonBracketView({
   const conferences = ["AFC", "NFC"] as const;
 
   return (
-    <Tabs defaultValue="picks">
-      <TabsList className="bg-transparent border-0 grid grid-cols-2 gap-1 h-auto p-1.5 w-full md:flex md:flex-wrap md:gap-1">
-        <TabsTrigger value="picks" className="font-bebas tracking-wider"><Trophy className="w-4 h-4 mr-1.5" />Bracket</TabsTrigger>
-        <TabsTrigger value="grid" className="font-bebas tracking-wider"><LayoutGrid className="w-4 h-4 mr-1.5" />Grid</TabsTrigger>
-        <TabsTrigger value="leaderboard" className="font-bebas tracking-wider"><Activity className="w-4 h-4 mr-1.5" />Leaderboard</TabsTrigger>
+    <Tabs defaultValue="picks" className="w-full">
+      <TabsList className={POOL_TABS_LIST_CLASS}>
+        <TabsTrigger
+          value="picks"
+          className={cn(
+            POOL_TAB_TRIGGER_BASE,
+            "border border-primary/20 bg-primary/5 text-primary/70 hover:border-primary/40 hover:bg-primary/10 hover:text-primary data-[state=active]:border-primary/60 data-[state=active]:bg-primary/20 data-[state=active]:text-primary",
+          )}
+        >
+          Bracket
+        </TabsTrigger>
+        <TabsTrigger
+          value="grid"
+          className={cn(
+            POOL_TAB_TRIGGER_BASE,
+            "border border-purple-500/20 bg-purple-500/5 text-purple-400/70 hover:border-purple-500/40 hover:bg-purple-500/10 hover:text-purple-400 data-[state=active]:border-purple-500/60 data-[state=active]:bg-purple-500/20 data-[state=active]:text-purple-400",
+          )}
+        >
+          Grid
+        </TabsTrigger>
+        <TabsTrigger
+          value="leaderboard"
+          className={cn(
+            POOL_TAB_TRIGGER_BASE,
+            "border border-accent/20 bg-accent/5 text-accent/70 hover:border-accent/40 hover:bg-accent/10 hover:text-accent data-[state=active]:border-accent/60 data-[state=active]:bg-accent/20 data-[state=active]:text-accent",
+          )}
+        >
+          <span className="md:hidden">Leaders</span>
+          <span className="hidden md:inline">Leaderboard</span>
+        </TabsTrigger>
         {isCommissioner && (
-          <TabsTrigger value="commissioner" className="font-bebas tracking-wider"><ShieldAlert className="w-4 h-4 mr-1.5" />Commissioner</TabsTrigger>
+          <TabsTrigger
+            value="commissioner"
+            className={cn(
+              POOL_TAB_TRIGGER_BASE,
+              "border border-amber-500/20 bg-amber-500/5 text-amber-400/70 hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-300 data-[state=active]:border-amber-500/60 data-[state=active]:bg-amber-500/20 data-[state=active]:text-amber-400 md:ml-auto",
+            )}
+          >
+            <span className="md:hidden">Comm.</span>
+            <span className="hidden md:inline">Commissioner</span>
+          </TabsTrigger>
         )}
       </TabsList>
 
-      <TabsContent value="picks" className="mt-6 space-y-6">
+      <TabsContent value="picks" className="mt-3 md:mt-6 space-y-4 md:space-y-6">
         {!guideDismissed && (
           <Card className="border-primary/30 bg-primary/5">
-            <CardContent className="p-4 sm:p-5 relative">
+            <CardContent className="p-3 sm:p-5 relative">
               <button
                 type="button"
                 className="absolute right-3 top-3 p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -440,8 +487,11 @@ export function NflPostseasonBracketView({
               >
                 <X className="h-4 w-4" />
               </button>
-              <p className="font-bebas text-xl tracking-wide text-primary pr-8">How this bracket pool works</p>
-              <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground list-disc pl-5">
+              <p className="font-bebas text-lg sm:text-xl tracking-wide text-primary pr-8">How this bracket pool works</p>
+              <p className="mt-1.5 text-xs sm:hidden text-muted-foreground leading-snug pr-6">
+                Pick all <strong className="text-foreground font-medium">13</strong> winners once. Start Wild Card — your picks set later matchups (NFL reseeding).
+              </p>
+              <ul className="mt-2 hidden sm:block space-y-1.5 text-sm text-muted-foreground list-disc pl-5">
                 <li>Pick the winner of all <strong className="text-foreground font-medium">13</strong> playoff games before lock — one submission.</li>
                 <li>Start with <strong className="text-foreground font-medium">Wild Card</strong>; later rounds use <strong className="text-foreground font-medium">your</strong> winners (NFL reseeding).</li>
                 <li>Points per game: <strong className="text-foreground font-medium">1 → 2 → 3 → 4</strong> by round (max 24 on winners).</li>
@@ -451,16 +501,18 @@ export function NflPostseasonBracketView({
           </Card>
         )}
 
-        <div className="flex flex-col sm:flex-row justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-          <div className="space-y-3 min-w-0">
-            <p className="font-bebas text-xl tracking-wide">Complete your full bracket</p>
-            <p className="text-sm text-muted-foreground">
-              {pickedCount} of {rounds.length} games selected
-              {pickedCount < rounds.length && editable && nextUnpickedGameId
-                ? " — use Next pick or finish Wild Card first."
-                : "."}
+        <div className="flex flex-col sm:flex-row justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:p-4">
+          <div className="space-y-2 sm:space-y-3 min-w-0">
+            <p className="font-bebas text-lg sm:text-xl tracking-wide">Complete your full bracket</p>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {pickedCount}/{rounds.length} games picked
+              <span className="hidden sm:inline">
+                {pickedCount < rounds.length && editable && nextUnpickedGameId
+                  ? " — use Next pick or finish Wild Card first."
+                  : "."}
+              </span>
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap sm:flex-wrap gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-0 -mx-0.5 px-0.5">
               {ROUND_ORDER.map((round) => {
                 const prog = roundProgress[round];
                 if (!prog?.total) return null;
@@ -469,28 +521,31 @@ export function NflPostseasonBracketView({
                   <span
                     key={round}
                     className={cn(
-                      "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+                      "inline-flex shrink-0 items-center rounded-full border px-2 sm:px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
                       done
                         ? "border-green-500/40 bg-green-500/10 text-green-300"
                         : "border-border/50 bg-card/40 text-muted-foreground",
                     )}
                   >
-                    {ROUND_LABELS[round]} {prog.picked}/{prog.total}
+                    <span className="sm:hidden">{ROUND_CHIP_SHORT[round] ?? round}</span>
+                    <span className="hidden sm:inline">{ROUND_LABELS[round]}</span>
+                    {" "}
+                    {prog.picked}/{prog.total}
                   </span>
                 );
               })}
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="hidden md:block text-sm text-muted-foreground">
               Points by round: 1 (Wild Card) → 2 (Divisional) → 3 (Conference) → 4 (Super Bowl). Max 24 points on winners.
             </p>
           </div>
-          <div className="flex flex-col gap-2 shrink-0 sm:items-end">
+          <div className="flex flex-row sm:flex-col gap-2 shrink-0 sm:items-end">
             {editable && nextUnpickedGameId && pickedCount < rounds.length && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="border-primary/40"
+                className="flex-1 sm:flex-none border-primary/40"
                 onClick={() => scrollToGame(nextUnpickedGameId)}
               >
                 Next pick
@@ -498,6 +553,7 @@ export function NflPostseasonBracketView({
               </Button>
             )}
           <Button
+            className="flex-1 sm:flex-none"
             data-testid="button-submit-nfl-bracket"
             disabled={!editable || pickedCount !== rounds.length || saving}
             onClick={() => {
@@ -607,11 +663,11 @@ export function NflPostseasonBracketView({
         })}
       </TabsContent>
 
-      <TabsContent value="grid" className="mt-6">
+      <TabsContent value="grid" className="mt-3 md:mt-6">
         <NflBracketPickGrid poolId={poolId} onSelectMember={(m) => setMember(m)} />
       </TabsContent>
 
-      <TabsContent value="leaderboard" className="mt-6 space-y-2">
+      <TabsContent value="leaderboard" className="mt-3 md:mt-6 space-y-2">
         {leaderboardLoading ? (
           <Skeleton className="h-44" />
         ) : (
@@ -631,7 +687,7 @@ export function NflPostseasonBracketView({
       </TabsContent>
 
       {isCommissioner && (
-        <TabsContent value="commissioner" className="mt-6 space-y-6">
+        <TabsContent value="commissioner" className="mt-3 md:mt-6 space-y-6">
           <PoolSetupSummary poolId={poolId} />
           <InviteCodeCard inviteCode={inviteCode} />
           {sandboxMode && (
