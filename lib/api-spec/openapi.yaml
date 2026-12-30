@@ -1860,6 +1860,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /pools/{poolId}/gsp/commissioner-balances:
+    get:
+      operationId: getGspCommissionerBalances
+      tags: [gsp]
+      summary: Commissioner balance sheet for Group Stage Predictor (paid pools)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Entry collection vs contest prizes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickemSeasonCommissionerBalanceSheet"
+    patch:
+      operationId: patchGspCommissionerBalances
+      tags: [gsp]
+      summary: Update commissioner entry and prize payout flags
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickemSeasonCommissionerLedgerPatch"
+      responses:
+        "200":
+          description: Updated balance sheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickemSeasonCommissionerBalanceSheet"
 
   # ── WC Round of 32 Bracket ───────────────────────────────────────────────
   /pools/{poolId}/bracket:
