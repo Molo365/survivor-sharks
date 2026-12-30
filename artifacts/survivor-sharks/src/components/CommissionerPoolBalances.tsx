@@ -102,11 +102,12 @@ function clearLegacyDevicePaidState(poolId: number) {
   localStorage.removeItem(`commissioner-weekly-period-paid-${poolId}`);
 }
 
-type SeasonLedgerApi = "pickem-season" | "survivor-season" | "nfl-confidence";
+type SeasonLedgerApi = "pickem-season" | "survivor-season" | "nfl-confidence" | "nfl-bracket";
 
 function seasonPrizePeriodKey(userId: number, ledgerApi: SeasonLedgerApi): string {
   if (ledgerApi === "survivor-season") return `survivor-season-prize-u${userId}`;
   if (ledgerApi === "nfl-confidence") return `nfl-confidence-season-prize-u${userId}`;
+  if (ledgerApi === "nfl-bracket") return `nfl-bracket-prize-u${userId}`;
   return `pickem-season-prize-u${userId}`;
 }
 
@@ -215,7 +216,7 @@ export function CommissionerPoolBalances({
     `Net ${fmt(summary.netToCommissioner)}`,
   ].join(" · ");
 
-  const isSurvivorLedger = ledgerApi === "survivor-season";
+  const isSurvivorLedger = ledgerApi === "survivor-season" || ledgerApi === "nfl-bracket";
 
   return (
     <CommissionerAccountingCollapsible
@@ -223,7 +224,12 @@ export function CommissionerPoolBalances({
       playerCount={players.length}
       collapsedSummary={collapsedSummary}
       description={
-        isSurvivorLedger ? (
+        ledgerApi === "nfl-bracket" ? (
+          <>
+            Who owes bracket entry, who you owe after the pool closes and prizes are assigned. Entry
+            and prize payouts are saved for this pool.
+          </>
+        ) : isSurvivorLedger ? (
           <>
             Who owes season entry, who you owe after the pool closes and prizes are assigned. Entry
             and prize payouts are saved for this pool.

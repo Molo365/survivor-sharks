@@ -7,6 +7,8 @@ import {
   useGetNflBracket,
   useGetNflBracketLeaderboard,
   useGetNflBracketMemberPicks,
+  useGetPool,
+  getGetPoolQueryKey,
   useGetPoolPickStatus,
   getGetPoolPickStatusQueryKey,
   useSimulateNflBracketFull,
@@ -24,6 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { InviteCodeCard } from "@/components/InviteCodeCard";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
 import { NflBracketPickGrid } from "@/components/NflBracketPickGrid";
 import { getNflBracketPickVisualState } from "@/lib/nflBracketPickState";
 import {
@@ -271,6 +274,9 @@ export function NflPostseasonBracketView({
   });
   const { data: rawLeaderboard, isLoading: leaderboardLoading } = useGetNflBracketLeaderboard(poolId, {
     query: { queryKey: getGetNflBracketLeaderboardQueryKey(poolId) },
+  });
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
   });
   const { data: pickStatuses } = useGetPoolPickStatus(poolId, {
     query: { queryKey: getGetPoolPickStatusQueryKey(poolId), staleTime: 30_000 },
@@ -738,6 +744,9 @@ export function NflPostseasonBracketView({
       {isCommissioner && (
         <TabsContent value="commissioner" className="mt-3 md:mt-6 space-y-6">
           <PoolSetupSummary poolId={poolId} />
+          {poolDetail?.entryFee != null && poolDetail.entryFee > 0 && (
+            <CommissionerPoolBalances poolId={poolId} ledgerApi="nfl-bracket" />
+          )}
           <InviteCodeCard inviteCode={inviteCode} />
           {sandboxMode && (
             <Card>
