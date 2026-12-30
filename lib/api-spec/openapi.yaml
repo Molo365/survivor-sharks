@@ -1034,6 +1034,63 @@ paths:
           schema: { type: integer }
       responses:
         "200": { description: Simulation complete }
+  /pools/{poolId}/nfl-bracket/commissioner-balances:
+    get:
+      operationId: getNflBracketCommissionerBalances
+      tags: [pools]
+      summary: Commissioner balance sheet for NFL bracket (paid pools)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Entry collection vs bracket prizes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickemSeasonCommissionerBalanceSheet"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: patchNflBracketCommissionerBalances
+      tags: [pools]
+      summary: Update commissioner entry and prize payout flags (stored server-side)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PickemSeasonCommissionerLedgerPatch"
+      responses:
+        "200":
+          description: Updated balance sheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PickemSeasonCommissionerBalanceSheet"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   # ── Results ───────────────────────────────────────────────────────────────
   /pools/{poolId}/results:
