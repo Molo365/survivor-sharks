@@ -228,6 +228,18 @@ export function MlbPostseasonBracketView({ poolId, isCommissioner, inviteCode, s
   if (!data || rounds.length === 0) return <Card><CardContent className="p-10 text-center"><Trophy className="w-9 h-9 mx-auto mb-3 text-muted-foreground/50" /><p className="font-bebas text-2xl">Bracket unavailable</p><p className="text-sm text-muted-foreground mt-1">Bracket opens once the playoff field is set.</p></CardContent></Card>;
   const saving = submit.isPending;
   const editable = isActive && !data.isLocked;
+  const handleSubmitBracket = () => {
+    submit.mutate({
+      poolId,
+      data: {
+        picks: rounds.map((series) => ({
+          seriesId: series.seriesId as MlbBracketPickInputSeriesId,
+          predictedWinner: picks[series.seriesId].predictedWinner,
+          predictedLength: picks[series.seriesId].predictedLength,
+        } satisfies MlbBracketPickInput)),
+      },
+    });
+  };
   return <Tabs defaultValue="picks">
     <TabsList className="bg-transparent border-0 grid grid-cols-2 gap-1 h-auto p-1.5 w-full md:flex md:flex-wrap md:gap-1">
       <TabsTrigger value="picks" data-testid="tab-mlb-bracket-picks" className="w-full md:flex-1 md:min-w-0 rounded-full truncate border border-primary/20 bg-primary/5 text-primary/70 hover:border-primary/40 hover:bg-primary/10 hover:text-primary font-bebas text-sm md:text-lg tracking-wider px-4 md:px-5 py-2.5 gap-2 data-[state=active]:border-primary/60 data-[state=active]:bg-primary/20 data-[state=active]:text-primary"><Trophy className="w-4 h-4 mr-1.5" />Postseason Bracket</TabsTrigger>
@@ -236,23 +248,41 @@ export function MlbPostseasonBracketView({ poolId, isCommissioner, inviteCode, s
       <TabsTrigger value="leaderboard" data-testid="tab-mlb-bracket-leaderboard" className="w-full md:flex-1 md:min-w-0 rounded-full truncate border border-accent/20 bg-accent/5 text-accent/70 hover:border-accent/40 hover:bg-accent/10 hover:text-accent font-bebas text-sm md:text-lg tracking-wider px-4 md:px-5 py-2.5 gap-2 data-[state=active]:border-accent/60 data-[state=active]:bg-accent/20 data-[state=active]:text-accent"><Activity className="w-4 h-4 mr-1.5" />Leaderboard</TabsTrigger>
       {isCommissioner && <TabsTrigger value="commissioner" data-testid="tab-mlb-bracket-commissioner" className="w-full md:flex-1 md:min-w-0 rounded-full truncate border border-amber-500/20 bg-amber-500/5 text-amber-400/70 hover:border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-400 font-bebas text-sm md:text-lg tracking-wider px-4 md:px-5 py-2.5 gap-2 data-[state=active]:border-amber-500/60 data-[state=active]:bg-amber-500/20 data-[state=active]:text-amber-400 md:ml-auto"><ShieldAlert className="w-4 h-4 mr-1.5" />Commissioner</TabsTrigger>}
     </TabsList>
-    <TabsContent value="picks" className="mt-6 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-        <div>
-          <p className="font-bebas text-xl tracking-wide">Complete your full bracket</p>
-          <p className="text-sm text-muted-foreground">{pickedCount} of 11 series selected.</p>
-          <div className="mt-2 space-y-0.5 text-sm text-muted-foreground">
-            <p>Pick the winner: 1 pt (Wild Card) → 2 pts (Division Series) → 3 pts (League Championship) → 4 pts (World Series) <span className="text-muted-foreground/70">(max 22 winner points)</span></p>
-            <p>Pick the series length too: +1 bonus point per series <span className="text-muted-foreground/70">(max 11 bonus points)</span></p>
-            <p className="font-semibold text-foreground">Max possible score: 33 points</p>
-          </div>
+    <TabsContent value="picks" className="mt-6 space-y-6 pb-8">
+      <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+        <p className="font-bebas text-xl tracking-wide">Complete your full bracket</p>
+        <p className="text-sm text-muted-foreground">{pickedCount} of 11 series selected.</p>
+        <div className="mt-2 space-y-0.5 text-sm text-muted-foreground">
+          <p>Pick the winner: 1 pt (Wild Card) → 2 pts (Division Series) → 3 pts (League Championship) → 4 pts (World Series) <span className="text-muted-foreground/70">(max 22 winner points)</span></p>
+          <p>Pick the series length too: +1 bonus point per series <span className="text-muted-foreground/70">(max 11 bonus points)</span></p>
+          <p className="font-semibold text-foreground">Max possible score: 33 points</p>
         </div>
-        <Button data-testid="button-submit-mlb-bracket" disabled={!editable || pickedCount !== rounds.length || saving} onClick={() => submit.mutate({ poolId, data: { picks: rounds.map((series) => ({ seriesId: series.seriesId as MlbBracketPickInputSeriesId, predictedWinner: picks[series.seriesId].predictedWinner, predictedLength: picks[series.seriesId].predictedLength } satisfies MlbBracketPickInput)) } })}>
-          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}Submit bracket
-        </Button>
       </div>
       {data.isLocked ? <p data-testid="status-mlb-bracket-locked" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">This bracket is locked. Picks can no longer be changed.</p> : !isActive && <p data-testid="status-mlb-bracket-closed" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">This bracket is closed. Picks and results are shown below.</p>}
       {ROUND_ORDER.map(round => { const cards = rounds.filter(s => s.round === round); return cards.length ? <section key={round}><h2 className="font-bebas text-2xl tracking-wider mb-3">{ROUND_LABELS[round]}</h2><div className="grid lg:grid-cols-2 gap-4">{cards.map(s => <SeriesCard key={s.seriesId} series={s} pick={picks[s.seriesId]} eligibleTeams={eligibleTeamsBySlot[s.seriesId] ?? []} eliminatedTeams={eliminatedTeams} teamLogos={data.teamLogos} editable={editable} onPick={pick => setPicks(prev => ({ ...prev, [s.seriesId]: pick }))} />)}</div></section> : null; })}
+      {editable && (
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-4 sm:p-5 space-y-3">
+          <div>
+            <p className="font-bebas text-xl sm:text-2xl tracking-wide text-center sm:text-left">
+              {pickedCount === rounds.length ? "Ready to submit your bracket" : "Submit when every series is complete"}
+            </p>
+            <p className="text-sm text-muted-foreground text-center sm:text-left mt-1">
+              {pickedCount} of {rounds.length} series selected
+              {pickedCount === rounds.length ? " — saves all winners and lengths." : "."}
+            </p>
+          </div>
+          <Button
+            size="lg"
+            className="w-full min-h-12 font-bebas text-lg tracking-wider"
+            data-testid="button-submit-mlb-bracket"
+            disabled={pickedCount !== rounds.length || saving}
+            onClick={handleSubmitBracket}
+          >
+            {saving ? <Loader2 className="w-5 h-5 animate-spin mr-2" /> : <Save className="w-5 h-5 mr-2" />}
+            Submit bracket
+          </Button>
+        </div>
+      )}
     </TabsContent>
     <TabsContent value="results" className="mt-6"><MlbBracketResultsBreakdown rows={myResultRows} /></TabsContent>
     <TabsContent value="grid" className="mt-6"><MlbBracketPickGrid poolId={poolId} poolName={poolName} onSelectMember={gridMember => setMember({ userId: gridMember.userId, username: gridMember.username, displayName: gridMember.displayName ?? undefined })} /></TabsContent>
