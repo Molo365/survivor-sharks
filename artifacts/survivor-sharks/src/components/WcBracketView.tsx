@@ -10,6 +10,7 @@ import {
   getGetWcBracketLeaderboardQueryKey,
   getGetWcBracketMemberPicksQueryKey,
   getGetPoolQueryKey,
+  useGetPool,
 } from "@workspace/api-client-react";
 import type { WcBracketMatch, WcBracketLeaderboardEntry, BracketTreeSlot } from "@workspace/api-client-react";
 import { BracketPickGrid } from "@/components/BracketPickGrid";
@@ -18,6 +19,8 @@ import { CancelPoolButton } from "@/components/CancelPoolButton";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { InviteCodeCard } from "@/components/InviteCodeCard";
+import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -982,6 +985,9 @@ export function WcBracketView({
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
+  });
 
   // Pending picks: staged but not yet saved to the server
   const [pendingPicks, setPendingPicks] = useState<Map<string, string>>(
@@ -1378,6 +1384,10 @@ export function WcBracketView({
           {isCommissioner && (
             <TabsContent value="commissioner" className="m-0 focus-visible:outline-none">
               <div className="space-y-8 max-w-4xl">
+                <PoolSetupSummary poolId={poolId} />
+                {poolDetail?.entryFee != null && poolDetail.entryFee > 0 && (
+                  <CommissionerPoolBalances poolId={poolId} ledgerApi="bracket" />
+                )}
                 <InviteCodeCard inviteCode={inviteCode} />
 
                 {/* Settings */}

@@ -22,6 +22,7 @@ import {
   insertPickConfirmation,
   makePickConfirmation,
 } from "../lib/pick-confirmation";
+import { mountOneShotCommissionerBalances } from "../lib/mount-one-shot-commissioner-balances";
 
 const router = Router({ mergeParams: true });
 
@@ -920,5 +921,7 @@ router.get("/live-standings", requireAuth, async (req, res) => {
   const divisions = await fetchNflDivisionStandings();
   res.json(divisions);
 });
+
+mountOneShotCommissionerBalances(router, "nfl_division_predictor");
 
 export default router;

@@ -11,6 +11,7 @@ import {
   insertPickConfirmation,
   makePickConfirmation,
 } from "../lib/pick-confirmation";
+import { mountOneShotCommissionerBalances } from "../lib/mount-one-shot-commissioner-balances";
 
 const router = Router({ mergeParams: true });
 const ROUND_LABELS: Record<string, string> = { wild_card: "Wild Card", division_series: "Division Series", league_championship: "League Championship", world_series: "World Series" };
@@ -343,4 +344,7 @@ router.post("/sandbox/simulate-full", requireAuth, requireAdmin, async (req, res
   const graded = await processMlbBracketResults(ctx.poolId);
   res.json({ simulated, picksGraded: graded.picksGraded });
 });
+
+mountOneShotCommissionerBalances(router, "mlb_bracket");
+
 export default router;

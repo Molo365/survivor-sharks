@@ -13,6 +13,7 @@ import {
   insertPickConfirmation,
   makePickConfirmation,
 } from "../lib/pick-confirmation";
+import { mountOneShotCommissionerBalances } from "../lib/mount-one-shot-commissioner-balances";
 
 const router = Router({ mergeParams: true });
 // The Montreal Canadiens' final regular-season points total is familiar to the
@@ -270,4 +271,7 @@ router.get("/live-standings", requireAuth, async (req, res): Promise<void> => {
     res.status(503).json({ error: "NHL standings are unavailable" });
   }
 });
+
+mountOneShotCommissionerBalances(router, "nhl_division_predictor");
+
 export default router;
