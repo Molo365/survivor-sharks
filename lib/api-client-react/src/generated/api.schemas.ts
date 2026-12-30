@@ -3089,6 +3089,7 @@ export type NflBracketGridMembersItem = {
 export interface NflBracketGrid {
   games: NflBracketGridGamesItem[];
   members: NflBracketGridMembersItem[];
+  teamLogos: Record<string, string | null>;
 }
 
 export type NflBracketStateTeamLogos = {[key: string]: string | null};

@@ -287,7 +287,16 @@ router.get("/grid", requireAuth, async (req, res) => {
     userPicks.set(pick.gameSlot, pick);
     picksByUser.set(pick.userId, userPicks);
   }
+  const fieldTeams = fieldTeamNames(field);
+  const liveLogos = new Map(postseason.flatMap((game) => [
+    [game.team1, game.team1LogoUrl] as const,
+    [game.team2, game.team2LogoUrl] as const,
+  ]));
+  const teamLogos = Object.fromEntries(
+    fieldTeams.map((team) => [team, liveLogos.get(team) ?? getNflTeamLogoUrl(team)]),
+  );
   res.json({
+    teamLogos,
     games: NFL_BRACKET_SLOTS.map(([, gameSlot]) => {
       const current = currentCards.get(gameSlot);
       const [resolved1, resolved2] = resolveNflBracketSlotTeams(
