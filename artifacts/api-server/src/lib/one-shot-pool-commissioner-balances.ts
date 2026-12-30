@@ -18,6 +18,7 @@ export const ONE_SHOT_COMMISSIONER_POOL_TYPES = new Set([
   "wc_bracket",
   "nfl_division_predictor",
   "nhl_division_predictor",
+  "group_stage_predictor",
 ]);
 
 const PRIZE_PERIOD_PREFIX: Record<string, string> = {
@@ -26,6 +27,7 @@ const PRIZE_PERIOD_PREFIX: Record<string, string> = {
   wc_bracket: "wc-bracket",
   nfl_division_predictor: "ndp",
   nhl_division_predictor: "nhl-ndp",
+  group_stage_predictor: "gsp",
 };
 
 export function oneShotPrizePeriodPrefix(poolType: string): string | null {

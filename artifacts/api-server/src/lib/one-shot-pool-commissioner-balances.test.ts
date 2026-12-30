@@ -25,5 +25,6 @@ describe("one-shot commissioner balance helpers", () => {
       isPaidOneShotCommissionerBalancesPool({ poolType: "pickem_season", entryFee: 50 }),
       false,
     );
+    assert.equal(oneShotPrizePeriodKey("group_stage_predictor", 2), "gsp-prize-u2");
   });
 });

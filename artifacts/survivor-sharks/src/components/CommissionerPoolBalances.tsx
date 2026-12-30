@@ -110,7 +110,8 @@ type SeasonLedgerApi =
   | "mlb-bracket"
   | "bracket"
   | "ndp"
-  | "nhl-ndp";
+  | "nhl-ndp"
+  | "gsp";
 
 function seasonPrizePeriodKey(userId: number, ledgerApi: SeasonLedgerApi): string {
   if (ledgerApi === "survivor-season") return `survivor-season-prize-u${userId}`;
@@ -120,6 +121,7 @@ function seasonPrizePeriodKey(userId: number, ledgerApi: SeasonLedgerApi): strin
   if (ledgerApi === "bracket") return `wc-bracket-prize-u${userId}`;
   if (ledgerApi === "ndp") return `ndp-prize-u${userId}`;
   if (ledgerApi === "nhl-ndp") return `nhl-ndp-prize-u${userId}`;
+  if (ledgerApi === "gsp") return `gsp-prize-u${userId}`;
   return `pickem-season-prize-u${userId}`;
 }
 
@@ -233,7 +235,8 @@ export function CommissionerPoolBalances({
     || ledgerApi === "mlb-bracket"
     || ledgerApi === "bracket"
     || ledgerApi === "ndp"
-    || ledgerApi === "nhl-ndp";
+    || ledgerApi === "nhl-ndp"
+    || ledgerApi === "gsp";
   const isSurvivorLedger = ledgerApi === "survivor-season" || isOneShotLedger;
 
   return (
