@@ -100,7 +100,7 @@ function GameCard({
       )}
       id={`nfl-bracket-game-${game.gameId}`}
     >
-      <CardContent className="p-4 space-y-3">
+      <CardContent className="p-3 sm:p-4 space-y-2 sm:space-y-3">
         <div className="flex justify-between gap-2 items-start">
           <div className="min-w-0 flex-1">
             <p className="font-bebas text-base sm:text-lg tracking-wide leading-tight text-foreground">{displayTitle}</p>
@@ -129,8 +129,8 @@ function GameCard({
         )}
         <div
           className={cn(
-            "gap-1.5",
-            choiceTeams.length === 2 ? "grid grid-cols-1 sm:grid-cols-2" : "grid grid-cols-1",
+            "gap-1.5 sm:gap-2",
+            choiceTeams.length === 2 ? "grid grid-cols-2" : "grid grid-cols-1",
           )}
         >
           {choiceTeams.map((team) => {
@@ -142,6 +142,7 @@ function GameCard({
                   predictedTeamEliminated: eliminatedTeams.has(team),
                 })
               : null;
+            const twoTeamPick = choiceTeams.length === 2;
             return (
               <button
                 key={team}
@@ -150,8 +151,10 @@ function GameCard({
                 data-testid={`button-nfl-winner-${game.gameId}-${team}`}
                 onClick={() => onPick(team)}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg border px-3 py-2 font-bebas tracking-wide transition-colors",
-                  choiceTeams.length === 2 ? "flex-col sm:flex-col text-center justify-center min-h-[4.5rem]" : "text-left",
+                  "flex items-center rounded-lg border font-bebas tracking-wide transition-colors min-w-0",
+                  twoTeamPick
+                    ? "flex-row gap-2 px-2 py-2 sm:flex-col sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-center sm:justify-center sm:min-h-[4.25rem]"
+                    : "gap-2.5 px-3 py-2 text-left",
                   selected && visualState === "alive" && "border-primary bg-primary/15 ring-1 ring-primary/40",
                   !selected && "border-border/50 bg-card hover:border-primary/50",
                   visualState === "eliminated" && "border-border/30 bg-muted/20 text-muted-foreground/45 grayscale",
@@ -160,9 +163,27 @@ function GameCard({
                   !editable && "cursor-default",
                 )}
               >
-                {teamLogos[team] && <img src={teamLogos[team]!} alt="" className="h-8 w-8 object-contain" />}
-                <span className="flex-1">{team}</span>
-                {game.completed && game.winner === team && <Check className="w-4 h-4 text-green-400" />}
+                {teamLogos[team] && (
+                  <img
+                    src={teamLogos[team]!}
+                    alt=""
+                    className={cn(
+                      "shrink-0 object-contain",
+                      twoTeamPick ? "h-7 w-7 sm:h-8 sm:w-8" : "h-8 w-8",
+                    )}
+                  />
+                )}
+                <span
+                  className={cn(
+                    "min-w-0 leading-tight",
+                    twoTeamPick ? "flex-1 text-[11px] sm:flex-none sm:text-base line-clamp-3 sm:line-clamp-none" : "flex-1",
+                  )}
+                >
+                  {team}
+                </span>
+                {game.completed && game.winner === team && (
+                  <Check className={cn("shrink-0 text-green-400", twoTeamPick ? "w-3.5 h-3.5 sm:w-4 sm:h-4" : "w-4 h-4")} />
+                )}
               </button>
             );
           })}
@@ -180,9 +201,9 @@ function ConferenceColumn({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 space-y-3">
-      <h3 className="font-bebas text-xl tracking-widest text-primary border-b border-primary/20 pb-1.5">{label}</h3>
-      <div className="space-y-3">{children}</div>
+    <div className="min-w-0 space-y-2 sm:space-y-3">
+      <h3 className="font-bebas text-lg sm:text-xl tracking-widest text-primary border-b border-primary/20 pb-1">{label}</h3>
+      <div className="space-y-2 sm:space-y-3">{children}</div>
     </div>
   );
 }
