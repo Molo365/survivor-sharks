@@ -18,6 +18,7 @@ import {
   insertPickConfirmation,
   makePickConfirmation,
 } from "../lib/pick-confirmation";
+import { mountOneShotCommissionerBalances } from "../lib/mount-one-shot-commissioner-balances";
 
 const router = Router({ mergeParams: true });
 
@@ -634,5 +635,7 @@ router.get("/live-standings", requireAuth, async (req, res) => {
   const groups = await fetchWcStandings();
   res.json(groups);
 });
+
+mountOneShotCommissionerBalances(router, "group_stage_predictor");
 
 export default router;

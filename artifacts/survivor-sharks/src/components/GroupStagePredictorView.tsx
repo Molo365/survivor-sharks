@@ -7,6 +7,8 @@ import {
   useGetGspMemberPicks,
   getGetGspMemberPicksQueryKey,
   useGetGspLiveStandings,
+  useGetPool,
+  getGetPoolQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -36,6 +38,8 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InviteCodeCard } from "@/components/InviteCodeCard";
+import { PoolSetupSummary } from "@/components/PoolSetupSummary";
+import { CommissionerPoolBalances } from "@/components/CommissionerPoolBalances";
 
 interface Props {
   poolId: number;
@@ -393,8 +397,16 @@ function LeaderboardTab({ poolId }: { poolId: number }) {
 // ── Commissioner tab ──────────────────────────────────────────────────────────
 
 function CommissionerTab({ poolId, inviteCode }: { poolId: number; inviteCode: string }) {
+  const { data: poolDetail } = useGetPool(poolId, {
+    query: { queryKey: getGetPoolQueryKey(poolId), staleTime: 60_000 },
+  });
+
   return (
     <div className="pt-4 max-w-xl space-y-6">
+      <PoolSetupSummary poolId={poolId} />
+      {poolDetail?.entryFee != null && poolDetail.entryFee > 0 && (
+        <CommissionerPoolBalances poolId={poolId} ledgerApi="gsp" />
+      )}
       <InviteCodeCard inviteCode={inviteCode} />
       <CancelPoolButton poolId={poolId} />
     </div>
