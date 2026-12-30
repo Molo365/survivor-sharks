@@ -94,7 +94,9 @@ export function NflBracketPickGrid({
                   )}
                 </th>
               ))}
-              <th className="p-3 text-right font-bebas tracking-wide">Pts</th>
+              <th className="sticky right-0 z-20 min-w-[3.25rem] border-l border-border/40 bg-muted/30 p-3 text-right font-bebas tracking-wide">
+                Pts
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -140,7 +142,9 @@ export function NflBracketPickGrid({
                     </td>
                   );
                 })}
-                <td className="p-3 text-right font-bebas text-lg text-accent">{member.points}</td>
+                <td className="sticky right-0 z-10 border-l border-border/40 bg-card p-3 text-right font-bebas text-lg text-accent group-hover:bg-primary/5">
+                  {member.points}
+                </td>
               </tr>
             ))}
           </tbody>
